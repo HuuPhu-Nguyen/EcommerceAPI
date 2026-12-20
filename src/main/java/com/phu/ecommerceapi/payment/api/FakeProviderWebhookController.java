@@ -1,7 +1,5 @@
 package com.phu.ecommerceapi.payment.api;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phu.ecommerceapi.config.FakeProviderEnabledCondition;
 import com.phu.ecommerceapi.payment.application.FakeProviderWebhookUseCase;
 import com.phu.ecommerceapi.payment.application.ProviderWebhookCommand;
@@ -13,6 +11,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @RestController
 @Conditional(FakeProviderEnabledCondition.class)
@@ -64,7 +64,7 @@ public class FakeProviderWebhookController {
         }
         try {
             return objectMapper.readValue(requestBody, FakeProviderWebhookRequest.class);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalArgumentException("provider webhook request body is invalid", exception);
         }
     }

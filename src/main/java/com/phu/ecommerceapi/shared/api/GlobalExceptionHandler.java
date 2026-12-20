@@ -168,6 +168,8 @@ public class GlobalExceptionHandler {
             HttpServletRequest request
     ) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        // Spring Framework 6 filled in the instance from the request path; Spring Framework 7 leaves it empty.
+        problem.setInstance(URI.create(request.getRequestURI()));
         problem.setTitle(toTitle(code));
         problem.setType(URI.create("urn:problem:" + toSlug(code)));
         problem.setProperty("code", code.name());

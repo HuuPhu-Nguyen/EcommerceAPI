@@ -1,6 +1,5 @@
 package com.phu.ecommerceapi.shared.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phu.ecommerceapi.shared.ratelimit.RateLimitBackend;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -16,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

@@ -1,7 +1,5 @@
 package com.phu.ecommerceapi.catalog.api;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phu.ecommerceapi.catalog.infrastructure.ProductModel;
 import com.phu.ecommerceapi.catalog.infrastructure.ProductRepo;
 import com.phu.ecommerceapi.audit.infrastructure.AuditEventRepository;
@@ -13,13 +11,15 @@ import com.phu.ecommerceapi.outbox.infrastructure.OutboxEventRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import static com.phu.ecommerceapi.audit.AuditEventTestCleaner.clearAuditEvents;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -201,7 +201,7 @@ class AdminProductManagementTest {
                     JsonNode payload = readPayload(event.getPayload());
                     assertThat(payload.get("availableQuantity").asInt()).isEqualTo(9);
                     assertThat(payload.get("reservedQuantity").asInt()).isEqualTo(2);
-                    assertThat(payload.get("reason").asText()).isEqualTo("AVAILABLE_QUANTITY_SET");
+                    assertThat(payload.get("reason").asString()).isEqualTo("AVAILABLE_QUANTITY_SET");
                 });
     }
 

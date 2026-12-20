@@ -1,10 +1,10 @@
 package com.phu.ecommerceapi.inventory.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phu.ecommerceapi.outbox.application.OutboxEvent;
 import com.phu.ecommerceapi.outbox.application.OutboxEventPublisher;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class StockChangedOutboxPublisher implements OutboxEventPublisher {
@@ -43,7 +43,7 @@ public class StockChangedOutboxPublisher implements OutboxEventPublisher {
     private StockChangedEventPayload payload(OutboxEvent event) {
         try {
             return objectMapper.readValue(event.payload(), StockChangedEventPayload.class);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalArgumentException("StockChanged outbox payload could not be parsed", exception);
         }
     }

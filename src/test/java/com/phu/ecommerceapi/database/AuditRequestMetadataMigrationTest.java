@@ -5,7 +5,7 @@ import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.time.OffsetDateTime;
 import java.util.Map;
@@ -17,7 +17,7 @@ class AuditRequestMetadataMigrationTest {
 
     @Test
     void migrationAddsNullableExternalCorrelationIdWithoutRewritingRequestIds() {
-        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")) {
+        try (PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine")) {
             postgres.start();
             JdbcTemplate jdbcTemplate = jdbcTemplate(postgres);
 
@@ -51,7 +51,7 @@ class AuditRequestMetadataMigrationTest {
 
     @Test
     void appendOnlyMigrationRejectsUnhashedAuditRows() {
-        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")) {
+        try (PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine")) {
             postgres.start();
             JdbcTemplate jdbcTemplate = jdbcTemplate(postgres);
 
@@ -71,7 +71,7 @@ class AuditRequestMetadataMigrationTest {
 
     @Test
     void signatureMigrationAllowsExistingUnsignedRowsButRejectsNewUnsignedRows() {
-        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")) {
+        try (PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine")) {
             postgres.start();
             JdbcTemplate jdbcTemplate = jdbcTemplate(postgres);
 
@@ -143,13 +143,13 @@ class AuditRequestMetadataMigrationTest {
         );
     }
 
-    private FluentConfiguration flyway(PostgreSQLContainer<?> postgres) {
+    private FluentConfiguration flyway(PostgreSQLContainer postgres) {
         return Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration");
     }
 
-    private JdbcTemplate jdbcTemplate(PostgreSQLContainer<?> postgres) {
+    private JdbcTemplate jdbcTemplate(PostgreSQLContainer postgres) {
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 postgres.getJdbcUrl(),
                 postgres.getUsername(),

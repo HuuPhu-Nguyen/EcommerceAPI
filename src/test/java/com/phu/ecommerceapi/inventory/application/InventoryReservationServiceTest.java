@@ -1,7 +1,5 @@
 package com.phu.ecommerceapi.inventory.application;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phu.ecommerceapi.catalog.infrastructure.ProductModel;
 import com.phu.ecommerceapi.catalog.infrastructure.ProductRepo;
 import com.phu.ecommerceapi.inventory.infrastructure.InventoryRepository;
@@ -15,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -93,7 +93,7 @@ class InventoryReservationServiceTest {
                     assertThat(payload.get("productId").asLong()).isEqualTo(productId);
                     assertThat(payload.get("availableQuantity").asInt()).isEqualTo(3);
                     assertThat(payload.get("reservedQuantity").asInt()).isEqualTo(2);
-                    assertThat(payload.get("reason").asText()).isEqualTo("RESERVED");
+                    assertThat(payload.get("reason").asString()).isEqualTo("RESERVED");
                 });
     }
 
@@ -150,7 +150,7 @@ class InventoryReservationServiceTest {
                     JsonNode payload = readPayload(event.getPayload());
                     assertThat(payload.get("availableQuantity").asInt()).isEqualTo(4);
                     assertThat(payload.get("reservedQuantity").asInt()).isEqualTo(1);
-                    assertThat(payload.get("reason").asText()).isEqualTo("RELEASED");
+                    assertThat(payload.get("reason").asString()).isEqualTo("RELEASED");
                 });
     }
 

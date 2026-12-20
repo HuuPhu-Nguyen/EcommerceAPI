@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. The Spring Boot part is superseded by [ADR 0008](0008-spring-boot-4.md); Java 21 still applies.
 
 ## Context
 

@@ -14,6 +14,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
 
+import java.net.URI;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(OutputCaptureExtension.class)
@@ -34,6 +36,7 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(body.getDetail()).isEqualTo("Product not found");
+        assertThat(body.getInstance()).isEqualTo(URI.create("/products/99"));
         assertThat(body.getProperties()).containsEntry("code", "NOT_FOUND");
         assertThat(body.getProperties()).containsEntry("path", "/products/99");
         assertThat(body.getProperties()).containsEntry("requestId", "req-123");

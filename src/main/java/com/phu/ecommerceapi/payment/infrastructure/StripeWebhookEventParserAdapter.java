@@ -1,8 +1,5 @@
 package com.phu.ecommerceapi.payment.infrastructure;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phu.ecommerceapi.config.AppProperties;
 import com.phu.ecommerceapi.payment.application.StripeWebhookEvent;
 import com.phu.ecommerceapi.payment.application.StripeWebhookEventParser;
@@ -10,6 +7,9 @@ import com.phu.ecommerceapi.payment.application.StripeWebhookSignatureException;
 import com.phu.ecommerceapi.payment.domain.ProviderWebhookEventType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -135,7 +135,7 @@ class StripeWebhookEventParserAdapter implements StripeWebhookEventParser {
         JsonNode root;
         try {
             root = objectMapper.readTree(requestBody);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalArgumentException("provider webhook request body is invalid", exception);
         }
 
@@ -343,10 +343,10 @@ class StripeWebhookEventParserAdapter implements StripeWebhookEventParser {
         if (value == null || value.isNull()) {
             return null;
         }
-        if (value.isTextual()) {
-            return value.asText().isBlank() ? null : value.asText().trim();
+        if (value.isString()) {
+            return value.asString().isBlank() ? null : value.asString().trim();
         }
-        return value.isValueNode() ? value.asText() : null;
+        return value.isValueNode() ? value.asString() : null;
     }
 
     private record StripeSignature(long timestamp, List<String> signatures) {

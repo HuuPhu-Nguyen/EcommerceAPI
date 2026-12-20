@@ -8,7 +8,7 @@ This is intentionally not a basic CRUD shop. The project uses an e-commerce chec
 
 ## Key Technical Highlights
 
-- Java 21 and Spring Boot 3 modular monolith.
+- Java 21 and Spring Boot 4 modular monolith.
 - PostgreSQL schema managed by Flyway migrations.
 - OAuth2 Resource Server integration with local Keycloak.
 - Role and scope authorization for customer, admin, and auditor workflows.

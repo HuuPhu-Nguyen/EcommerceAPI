@@ -1,12 +1,12 @@
 package com.phu.ecommerceapi.payment.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phu.ecommerceapi.audit.application.AuditEventCommand;
 import com.phu.ecommerceapi.audit.application.AuditEventRecorder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -191,7 +191,7 @@ public class PaymentIdempotencyRecoveryService {
     private String serialize(PaymentAttemptResponse response) {
         try {
             return objectMapper.writeValueAsString(response);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException("Payment response could not be serialized", exception);
         }
     }
@@ -199,7 +199,7 @@ public class PaymentIdempotencyRecoveryService {
     private String serialize(RefundAttemptResponse response) {
         try {
             return objectMapper.writeValueAsString(response);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException("Refund response could not be serialized", exception);
         }
     }

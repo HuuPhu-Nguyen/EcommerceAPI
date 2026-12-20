@@ -1,6 +1,5 @@
 package com.phu.ecommerceapi.payment.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phu.ecommerceapi.config.AppProperties;
 import com.phu.ecommerceapi.customer.application.CustomerProfile;
 import com.phu.ecommerceapi.customer.application.CustomerProfileLookup;
@@ -10,6 +9,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;

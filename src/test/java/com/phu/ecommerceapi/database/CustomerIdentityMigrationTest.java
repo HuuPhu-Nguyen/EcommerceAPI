@@ -6,7 +6,7 @@ import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -15,7 +15,7 @@ class CustomerIdentityMigrationTest {
 
     @Test
     void migrationFailsClearlyForDuplicateNormalizedUsernames() {
-        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")) {
+        try (PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine")) {
             postgres.start();
             JdbcTemplate jdbcTemplate = jdbcTemplate(postgres);
 
@@ -37,7 +37,7 @@ class CustomerIdentityMigrationTest {
 
     @Test
     void migrationFailsClearlyForDuplicateNormalizedEmails() {
-        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")) {
+        try (PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine")) {
             postgres.start();
             JdbcTemplate jdbcTemplate = jdbcTemplate(postgres);
 
@@ -78,13 +78,13 @@ class CustomerIdentityMigrationTest {
         );
     }
 
-    private FluentConfiguration flyway(PostgreSQLContainer<?> postgres) {
+    private FluentConfiguration flyway(PostgreSQLContainer postgres) {
         return Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration");
     }
 
-    private JdbcTemplate jdbcTemplate(PostgreSQLContainer<?> postgres) {
+    private JdbcTemplate jdbcTemplate(PostgreSQLContainer postgres) {
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 postgres.getJdbcUrl(),
                 postgres.getUsername(),

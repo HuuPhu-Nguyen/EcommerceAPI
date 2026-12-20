@@ -1,6 +1,5 @@
 package com.phu.ecommerceapi.shared.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phu.ecommerceapi.shared.ratelimit.GatewayRateLimitBackend;
 import com.phu.ecommerceapi.shared.ratelimit.InMemoryRateLimitBackend;
 import com.phu.ecommerceapi.shared.ratelimit.RateLimitBackend;
@@ -9,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;

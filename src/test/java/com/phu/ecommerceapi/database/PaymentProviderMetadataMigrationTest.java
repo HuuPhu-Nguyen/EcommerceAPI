@@ -5,7 +5,7 @@ import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -18,7 +18,7 @@ class PaymentProviderMetadataMigrationTest {
 
     @Test
     void providerMetadataMigrationBackfillsLegacyFakePaymentAndRefundRows() {
-        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")) {
+        try (PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine")) {
             postgres.start();
             JdbcTemplate jdbcTemplate = jdbcTemplate(postgres);
 
@@ -201,13 +201,13 @@ class PaymentProviderMetadataMigrationTest {
         return new LegacyRows(customerId, orderId, paymentId, refundId);
     }
 
-    private FluentConfiguration flyway(PostgreSQLContainer<?> postgres) {
+    private FluentConfiguration flyway(PostgreSQLContainer postgres) {
         return Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration");
     }
 
-    private JdbcTemplate jdbcTemplate(PostgreSQLContainer<?> postgres) {
+    private JdbcTemplate jdbcTemplate(PostgreSQLContainer postgres) {
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 postgres.getJdbcUrl(),
                 postgres.getUsername(),

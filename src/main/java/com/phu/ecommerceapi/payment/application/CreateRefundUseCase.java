@@ -1,7 +1,5 @@
 package com.phu.ecommerceapi.payment.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phu.ecommerceapi.customer.application.CustomerProfile;
 import com.phu.ecommerceapi.customer.application.CustomerProfileLookup;
 import com.phu.ecommerceapi.identity.application.CurrentUser;
@@ -11,6 +9,8 @@ import com.phu.ecommerceapi.shared.api.ServiceUnavailableException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -199,7 +199,7 @@ public class CreateRefundUseCase {
     private String serialize(RefundAttemptResponse response) {
         try {
             return objectMapper.writeValueAsString(response);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException("Refund response could not be serialized", exception);
         }
     }
