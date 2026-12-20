@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -87,6 +88,23 @@ public interface PaymentRecordRepository extends JpaRepository<PaymentRecord, UU
             @Param("orderId") UUID orderId,
             @Param("statuses") Collection<PaymentStatus> statuses
     );
+
+    boolean existsByOrderIdAndStatusNot(UUID orderId, PaymentStatus status);
+
+    @Query("""
+            select customerOrder.id
+            from CustomerOrderRecord customerOrder
+            where customerOrder.status = com.phu.ecommerceapi.order.domain.OrderStatus.PENDING_PAYMENT
+              and customerOrder.createdAt < :createdBefore
+              and not exists (
+                select payment.id
+                from PaymentRecord payment
+                where payment.order = customerOrder
+                  and payment.status <> com.phu.ecommerceapi.payment.domain.PaymentStatus.FAILED
+              )
+            order by customerOrder.createdAt asc
+            """)
+    List<UUID> findUnpaidOrderIds(@Param("createdBefore") OffsetDateTime createdBefore, Pageable pageable);
 
     Optional<PaymentRecord> findByProviderCodeAndProviderPaymentId(String providerCode, String providerPaymentId);
 

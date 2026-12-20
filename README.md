@@ -13,7 +13,7 @@ This is intentionally not a basic CRUD shop. The project uses an e-commerce chec
 - OAuth2 Resource Server integration with local Keycloak.
 - Role and scope authorization for customer, admin, and auditor workflows.
 - Subject-based ownership checks for customer carts, orders, payments, refunds, and profile data.
-- Atomic inventory reservation during checkout.
+- Atomic inventory reservation during checkout, with stock returned when an order expires unpaid or is refunded.
 - Idempotent payment and refund APIs using scoped keys plus request-body hashing.
 - Configurable payment provider boundary with fake local provider and Stripe sandbox adapter.
 - Immutable double-entry-style ledger transactions for payment captures and refunds.
@@ -56,7 +56,7 @@ The code is organized as a pragmatic modular monolith under `com.phu.ecommerceap
 - `customer`: safe customer profile reads and ownership mapping.
 - `catalog`: product browsing and admin product management.
 - `cart` and `checkout`: customer cart workflow and atomic inventory reservation; checkout revalidates product sellability and cart/item currency, so product deactivation blocks existing carts.
-- `order`: order state and lifecycle rules.
+- `order`: order state and lifecycle rules, including cancelling orders left unpaid for 30 minutes and returning their stock.
 - `payment`: idempotency, provider port, payment attempts, refunds, and webhooks.
 - `ledger`: immutable accounting-style records for money movement.
 - `audit`: audit event persistence and hash-chain verification.
@@ -579,7 +579,7 @@ Important environment variables:
 - Stripe provider: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_API_VERSION`, `STRIPE_CONNECT_TIMEOUT_MS`, `STRIPE_READ_TIMEOUT_MS` when `stripe` is enabled
 - Payment idempotency recovery: `PAYMENT_IDEMPOTENCY_IN_PROGRESS_LEASE_SECONDS`
 - Abuse protection: `RATE_LIMIT_ENABLED`, `RATE_LIMIT_BACKEND`, `RATE_LIMIT_WINDOW_SECONDS`, `RATE_LIMIT_SENSITIVE_REQUESTS_PER_WINDOW`, `RATE_LIMIT_WEBHOOK_REQUESTS_PER_WINDOW`, `RATE_LIMIT_PROFILE_REQUESTS_PER_WINDOW`, `RATE_LIMIT_MAX_KEYS`, `REQUEST_MAX_JSON_BODY_BYTES`, `WEBHOOK_MAX_BODY_BYTES`
-- Operations: `APP_ENVIRONMENT`, `SHUTDOWN_TIMEOUT`, `LOG_STRUCTURED_FORMAT`, `OUTBOX_PROCESSING_ENABLED`, `AUDIT_HASH_VERIFICATION_BATCH_SIZE`, `RECONCILIATION_SCHEDULING_ENABLED`, `RECONCILIATION_BATCH_SIZE`, `RECONCILIATION_MAX_ISSUES_PER_RUN`, `STOCK_STREAM_MAX_CONNECTIONS_PER_CLIENT`, `STOCK_STREAM_TIMEOUT_SECONDS`
+- Operations: `APP_ENVIRONMENT`, `SHUTDOWN_TIMEOUT`, `LOG_STRUCTURED_FORMAT`, `OUTBOX_PROCESSING_ENABLED`, `AUDIT_HASH_VERIFICATION_BATCH_SIZE`, `RECONCILIATION_SCHEDULING_ENABLED`, `RECONCILIATION_BATCH_SIZE`, `RECONCILIATION_MAX_ISSUES_PER_RUN`, `ORDER_EXPIRY_SCHEDULING_ENABLED`, `ORDER_EXPIRY_PAYMENT_WINDOW_MINUTES`, `ORDER_EXPIRY_BATCH_SIZE`, `STOCK_STREAM_MAX_CONNECTIONS_PER_CLIENT`, `STOCK_STREAM_TIMEOUT_SECONDS`
 
 No real card data, JWTs, private keys, or production secrets should be committed.
 

@@ -48,4 +48,11 @@ public class InventoryRecord {
         }
         this.availableQuantity = availableQuantity;
     }
+
+    public int release(int requestedQuantity) {
+        int released = Math.min(requestedQuantity, reservedQuantity);
+        reservedQuantity -= released;
+        availableQuantity += released;
+        return released;
+    }
 }

@@ -4,12 +4,15 @@ import com.phu.ecommerceapi.outbox.application.OutboxEventRecorder;
 import com.phu.ecommerceapi.shared.api.NotFoundException;
 import com.phu.ecommerceapi.shared.api.OutOfStockException;
 import com.phu.ecommerceapi.shared.domain.Quantity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class InventoryReservationService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(InventoryReservationService.class);
     private static final String STOCK_CHANGED_EVENT_TYPE = "StockChanged";
     private static final String PRODUCT_AGGREGATE_TYPE = "PRODUCT";
 
@@ -49,6 +52,27 @@ public class InventoryReservationService {
             throw new OutOfStockException("Not enough stock is available");
         }
         recordStockChanged(inventory(productId), "RESERVED");
+    }
+
+    /**
+     * Returns reserved units to available stock. If fewer are reserved than requested, it returns
+     * what is there and logs the gap: a miscount must not block a refund or cancellation.
+     */
+    @Transactional
+    public void release(long productId, int requestedQuantity) {
+        Quantity quantity = Quantity.of(requestedQuantity);
+        int released = inventoryPersistencePort.release(productId, quantity.value());
+        if (released < quantity.value()) {
+            LOGGER.warn(
+                    "Returned only {} of {} units to stock for product {}: no more were reserved",
+                    released,
+                    quantity.value(),
+                    productId
+            );
+        }
+        if (released > 0) {
+            recordStockChanged(inventory(productId), "RELEASED");
+        }
     }
 
     @Transactional(readOnly = true)

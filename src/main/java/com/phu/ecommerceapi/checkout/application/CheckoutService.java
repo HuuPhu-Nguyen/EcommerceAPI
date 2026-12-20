@@ -64,9 +64,12 @@ public class CheckoutService {
                 validateCartItemsForCheckout(snapshot);
                 requireAvailablePaymentProvider(snapshot.total().amount(), snapshot.currency());
 
-                for (CartItemSnapshot item : snapshot.items()) {
-                    inventoryReservationPort.reserve(item.productId(), item.quantity());
-                }
+                // Stock is always locked in product order, here and when it is released, so that
+                // orders sharing products cannot deadlock.
+                snapshot.items()
+                        .stream()
+                        .sorted(Comparator.comparingLong(CartItemSnapshot::productId))
+                        .forEach(item -> inventoryReservationPort.reserve(item.productId(), item.quantity()));
 
                 CheckoutOrderSnapshot order = checkoutOrderStorePort.createPendingPayment(snapshot);
                 cart.clear();

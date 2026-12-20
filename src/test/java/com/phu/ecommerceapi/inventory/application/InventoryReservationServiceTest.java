@@ -133,6 +133,41 @@ class InventoryReservationServiceTest {
     }
 
     @Test
+    void releaseMovesQuantityBackToAvailableAndWritesStockChangedEvent() {
+        long productId = productWithInventory(5);
+        inventoryReservationService.reserve(productId, 3);
+        outboxEventRepository.deleteAll();
+
+        inventoryReservationService.release(productId, 2);
+
+        InventorySnapshot inventory = inventoryReservationService.getInventory(productId);
+        assertThat(inventory.availableQuantity()).isEqualTo(4);
+        assertThat(inventory.reservedQuantity()).isEqualTo(1);
+        assertThat(outboxEventRepository.findAll())
+                .singleElement()
+                .satisfies(event -> {
+                    assertThat(event.getEventType()).isEqualTo("StockChanged");
+                    JsonNode payload = readPayload(event.getPayload());
+                    assertThat(payload.get("availableQuantity").asInt()).isEqualTo(4);
+                    assertThat(payload.get("reservedQuantity").asInt()).isEqualTo(1);
+                    assertThat(payload.get("reason").asText()).isEqualTo("RELEASED");
+                });
+    }
+
+    @Test
+    void releaseNeverReturnsMoreThanIsReserved() {
+        long productId = productWithInventory(5);
+        inventoryReservationService.reserve(productId, 1);
+
+        inventoryReservationService.release(productId, 3);
+        inventoryReservationService.release(productId, 3);
+
+        InventorySnapshot inventory = inventoryReservationService.getInventory(productId);
+        assertThat(inventory.availableQuantity()).isEqualTo(5);
+        assertThat(inventory.reservedQuantity()).isZero();
+    }
+
+    @Test
     void concurrentReservationsCannotOversellSingleAvailableUnit() throws Exception {
         long productId = productWithInventory(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);

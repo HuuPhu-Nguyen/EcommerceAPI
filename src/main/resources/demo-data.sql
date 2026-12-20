@@ -51,9 +51,9 @@ INSERT INTO inventory (
 VALUES
     (501, 12, 0),
     (502, 8, 0)
+-- Restarting refills the shelves but keeps reserved_quantity: open orders still hold that stock.
 ON CONFLICT (product_id) DO UPDATE
-SET available_quantity = EXCLUDED.available_quantity,
-    reserved_quantity = EXCLUDED.reserved_quantity;
+SET available_quantity = EXCLUDED.available_quantity;
 
 SELECT setval(
     pg_get_serial_sequence('user_model', 'id'),

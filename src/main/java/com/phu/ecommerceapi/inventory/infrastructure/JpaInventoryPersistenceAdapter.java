@@ -23,10 +23,7 @@ public class JpaInventoryPersistenceAdapter implements InventoryPersistencePort 
 
     @Override
     public InventoryState setAvailableQuantity(long productId, int availableQuantity) {
-        InventoryRecord inventory = inventoryRepository.findByProductIdForUpdate(productId)
-                .orElseThrow(() -> new IllegalStateException(
-                        "Inventory row missing for product " + productId
-                ));
+        InventoryRecord inventory = findForUpdate(productId);
         inventory.setAvailableQuantity(availableQuantity);
         return toState(inventory);
     }
@@ -37,9 +34,21 @@ public class JpaInventoryPersistenceAdapter implements InventoryPersistencePort 
     }
 
     @Override
+    public int release(long productId, int requestedQuantity) {
+        return findForUpdate(productId).release(requestedQuantity);
+    }
+
+    @Override
     public Optional<InventoryState> findByProductId(long productId) {
         return inventoryRepository.findById(productId)
                 .map(this::toState);
+    }
+
+    private InventoryRecord findForUpdate(long productId) {
+        return inventoryRepository.findByProductIdForUpdate(productId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Inventory row missing for product " + productId
+                ));
     }
 
     private InventoryState toState(InventoryRecord inventory) {

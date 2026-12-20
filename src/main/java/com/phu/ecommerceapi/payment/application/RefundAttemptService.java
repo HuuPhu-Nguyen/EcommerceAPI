@@ -5,6 +5,7 @@ import com.phu.ecommerceapi.audit.application.AuditEventRecorder;
 import com.phu.ecommerceapi.identity.application.CurrentUser;
 import com.phu.ecommerceapi.ledger.application.PaymentLedgerPostingPort;
 import com.phu.ecommerceapi.ledger.application.RefundLedgerPostingCommand;
+import com.phu.ecommerceapi.order.application.OrderStockReleaseService;
 import com.phu.ecommerceapi.shared.observability.BusinessMetrics;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +21,7 @@ public class RefundAttemptService {
     private final RefundAttemptPersistencePort refundAttempts;
     private final ProviderOutcomePersistenceService providerOutcomePersistenceService;
     private final PaymentLedgerPostingPort ledgerPostingPort;
+    private final OrderStockReleaseService orderStockReleaseService;
     private final AuditEventRecorder auditEventRecorder;
     private final BusinessMetrics businessMetrics;
 
@@ -27,12 +29,14 @@ public class RefundAttemptService {
             RefundAttemptPersistencePort refundAttempts,
             ProviderOutcomePersistenceService providerOutcomePersistenceService,
             PaymentLedgerPostingPort ledgerPostingPort,
+            OrderStockReleaseService orderStockReleaseService,
             AuditEventRecorder auditEventRecorder,
             BusinessMetrics businessMetrics
     ) {
         this.refundAttempts = refundAttempts;
         this.providerOutcomePersistenceService = providerOutcomePersistenceService;
         this.ledgerPostingPort = ledgerPostingPort;
+        this.orderStockReleaseService = orderStockReleaseService;
         this.auditEventRecorder = auditEventRecorder;
         this.businessMetrics = businessMetrics;
     }
@@ -97,6 +101,7 @@ public class RefundAttemptService {
                 refund.providerCode(),
                 refund.providerRefundId()
         ));
+        orderStockReleaseService.releaseStock(refund.orderId());
         recordAudit(actor, "REFUND_SUCCEEDED", refund);
         businessMetrics.refundOutcome(refund.providerCode(), refund.status().name());
         return toResponse(refund);

@@ -232,6 +232,44 @@ class RefundFlowTest {
     }
 
     @Test
+    void refundReturnsReservedStockOnlyOnce() throws Exception {
+        String username = "refund-stock@example.com";
+        PaymentFixture fixture = successfulPayment(username);
+        String requestBody = refundJson("customer requested");
+        assertStock(8, 2);
+
+        createRefund(username, fixture.paymentId(), "refund-stock-key", requestBody)
+                .andExpect(status().isOk());
+        assertStock(10, 0);
+
+        createRefund(username, fixture.paymentId(), "refund-stock-key", requestBody)
+                .andExpect(status().isOk());
+        assertStock(10, 0);
+    }
+
+    @Test
+    void interruptedRefundKeepsStockReservedUntilTheRetryCompletes() throws Exception {
+        String username = "refund-stock-retry@example.com";
+        PaymentFixture fixture = successfulPayment(username);
+        String requestBody = refundJson("customer requested");
+        String latestAuditHash = currentAuditHash();
+
+        deleteAuditHashChainState();
+        try {
+            createRefund(username, fixture.paymentId(), "refund-stock-retry-key", requestBody)
+                    .andExpect(status().isInternalServerError());
+            assertStock(8, 2);
+        } finally {
+            restoreAuditHashChainState(latestAuditHash);
+        }
+
+        createRefund(username, fixture.paymentId(), "refund-stock-retry-key", requestBody)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"));
+        assertStock(10, 0);
+    }
+
+    @Test
     void failedPaymentCannotBeRefunded() throws Exception {
         String username = "refund-failed-payment@example.com";
         PaymentFixture fixture = failedPayment(username);
@@ -368,6 +406,16 @@ class RefundFlowTest {
         assertThat(refundRepository.findAll()).hasSize(1);
         assertThat(refundLedgerTransactions()).hasSize(1);
         assertThat(auditActions().stream().filter("REFUND_SUCCEEDED"::equals)).hasSize(1);
+        assertStock(10, 0);
+    }
+
+    private void assertStock(int availableQuantity, int reservedQuantity) {
+        assertThat(inventoryRepository.findAll())
+                .singleElement()
+                .satisfies(inventory -> {
+                    assertThat(inventory.getAvailableQuantity()).isEqualTo(availableQuantity);
+                    assertThat(inventory.getReservedQuantity()).isEqualTo(reservedQuantity);
+                });
     }
 
     private int refundStatusWhenReleased(

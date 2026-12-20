@@ -50,7 +50,11 @@ class CheckoutServiceTest {
 
     @BeforeEach
     void setUp() {
-        cartPersistencePort = new FakeCartPersistencePort(cartWithOneItem());
+        useCart(cartWithOneItem());
+    }
+
+    private void useCart(CartSnapshot cart) {
+        cartPersistencePort = new FakeCartPersistencePort(cart);
         inventoryReservationPort = new FakeInventoryReservationPort();
         checkoutOrderStorePort = new FakeCheckoutOrderStorePort();
         checkoutService = new CheckoutService(
@@ -93,6 +97,31 @@ class CheckoutServiceTest {
         assertThat(auditCaptor.getValue().actorSubject()).isEqualTo("subject-1");
         assertThat(auditCaptor.getValue().action()).isEqualTo("CHECKOUT_ORDER_CREATED");
         assertThat(auditCaptor.getValue().resourceType()).isEqualTo("ORDER");
+    }
+
+    @Test
+    void checkoutReservesStockInProductOrder() {
+        Money price = Money.of("10.00", "USD");
+        useCart(new CartSnapshot(
+                10L,
+                100L,
+                "subject-1",
+                Money.of("30.00", "USD"),
+                "USD",
+                List.of(
+                        new CartItemSnapshot(300L, "Monitor", 1, price, price, true),
+                        new CartItemSnapshot(100L, "Mouse", 1, price, price, true),
+                        new CartItemSnapshot(200L, "Keyboard", 1, price, price, true)
+                )
+        ));
+        when(paymentProviderAvailabilityService.allowedProviderCodes(Money.of("30.00", "USD").amount(), "USD"))
+                .thenReturn(List.of("fake"));
+
+        checkoutService.checkout(10L, currentUser());
+
+        assertThat(inventoryReservationPort.reservations)
+                .extracting(Reservation::productId)
+                .containsExactly(100L, 200L, 300L);
     }
 
     private CartSnapshot cartWithOneItem() {
