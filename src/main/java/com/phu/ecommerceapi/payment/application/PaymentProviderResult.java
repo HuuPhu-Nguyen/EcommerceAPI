@@ -11,10 +11,12 @@ public record PaymentProviderResult(
 ) {
 
     public PaymentProviderResult {
-        if (providerPaymentId == null || providerPaymentId.isBlank()) {
+        Objects.requireNonNull(status, "provider payment status is required");
+        providerPaymentId = providerPaymentId == null || providerPaymentId.isBlank() ? null : providerPaymentId.trim();
+        // Only a payment the provider never recorded has no id.
+        if (providerPaymentId == null && status != PaymentProviderStatus.FAILED) {
             throw new IllegalArgumentException("Provider payment id is required");
         }
-        Objects.requireNonNull(status, "provider payment status is required");
         if (providerStatus == null || providerStatus.isBlank()) {
             providerStatus = status.name();
         } else {

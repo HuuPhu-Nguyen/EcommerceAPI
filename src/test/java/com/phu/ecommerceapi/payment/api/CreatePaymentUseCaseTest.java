@@ -25,6 +25,7 @@ import com.phu.ecommerceapi.payment.infrastructure.PaymentIdempotencyRecord;
 import com.phu.ecommerceapi.payment.infrastructure.PaymentIdempotencyRecordRepository;
 import com.phu.ecommerceapi.payment.infrastructure.PaymentRecord;
 import com.phu.ecommerceapi.payment.infrastructure.PaymentRecordRepository;
+import com.phu.ecommerceapi.reconciliation.application.ReconciliationService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -87,6 +88,9 @@ class CreatePaymentUseCaseTest {
 
     @Autowired
     private LedgerEntryRepository ledgerEntryRepository;
+
+    @Autowired
+    private ReconciliationService reconciliationService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -367,6 +371,21 @@ class CreatePaymentUseCaseTest {
         assertThat(idempotencyRepository.findAll()).hasSize(1);
         assertThat(auditActions()).contains("PAYMENT_PROVIDER_TIMEOUT");
         assertThat(auditActions()).doesNotContain("PAYMENT_SUCCEEDED");
+    }
+
+    @Test
+    void timedOutPaymentTheProviderNeverReceivedIsFailedSoTheOrderCanBePaid() throws Exception {
+        String username = "payment-timeout-settled@example.com";
+        UUID orderId = pendingOrder(username);
+        createPayment(username, "payment-key-settled-1", paymentJson(orderId, "pm_provider_timeout"))
+                .andExpect(status().isServiceUnavailable());
+
+        jdbcTemplate.update("UPDATE payment_record SET created_at = created_at - interval '16 minutes'");
+        reconciliationService.runReport();
+
+        createPayment(username, "payment-key-settled-2", paymentJson(orderId, "pm_approved"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"));
     }
 
     @Test

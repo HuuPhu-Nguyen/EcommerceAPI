@@ -4,9 +4,7 @@ import com.phu.ecommerceapi.audit.application.AuditEventCommand;
 import com.phu.ecommerceapi.audit.application.AuditEventRecorder;
 import com.phu.ecommerceapi.config.AppProperties;
 import com.phu.ecommerceapi.config.FakeProviderEnabledCondition;
-import com.phu.ecommerceapi.payment.domain.PaymentStatus;
 import com.phu.ecommerceapi.payment.domain.ProviderWebhookProcessingStatus;
-import com.phu.ecommerceapi.payment.domain.RefundStatus;
 import com.phu.ecommerceapi.shared.observability.BusinessMetrics;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.http.HttpStatus;
@@ -125,7 +123,7 @@ public class FakeProviderWebhookUseCase implements ProviderWebhookHandler {
         }
 
         PaymentWebhookAttempt paymentAttempt = payment.get();
-        if (paymentAttempt.status() != PaymentStatus.PENDING) {
+        if (!paymentAttempt.status().awaitsProvider()) {
             return ignored(
                     event,
                     "Payment event ignored because payment is " + paymentAttempt.status()
@@ -162,7 +160,7 @@ public class FakeProviderWebhookUseCase implements ProviderWebhookHandler {
         }
 
         RefundWebhookAttempt refundAttempt = refund.get();
-        if (refundAttempt.status() != RefundStatus.PENDING) {
+        if (!refundAttempt.status().awaitsProvider()) {
             return ignored(
                     event,
                     "Refund event ignored because refund is " + refundAttempt.status()

@@ -125,7 +125,7 @@ Payment creation and refund endpoints require an `Idempotency-Key` header. The k
 
 Semantics:
 
-- Same key plus same body returns the original stable response.
+- Same key plus same body returns the original stable response. If the provider has not confirmed the outcome it returns `503`, then the real outcome once it is known.
 - Same key plus different body returns `409 Conflict`.
 - Concurrent in-progress duplicates are rejected with a consistent conflict response.
 - Database uniqueness or optimistic race conflicts return a sanitized `409 Conflict` Problem Details response.
@@ -135,6 +135,7 @@ Semantics:
 - Successful refunds post reversing ledger entries.
 - Successful provider outcomes are persisted before ledger and audit side effects as `PROVIDER_SUCCEEDED_LEDGER_PENDING`.
 - If ledger posting or audit recording fails after provider success, recovery retries local completion without calling the provider again.
+- Only a clear rejection by the provider counts as a failure. After a timeout, a server error, or an unreadable answer the outcome is unknown, and no second charge is allowed until a webhook or reconciliation finds out what happened. If the provider has no record of the attempt after 15 minutes, it is failed and the order can be paid again.
 - Ledger records are append-only; corrections use reversal transactions.
 
 Fake provider examples:
@@ -155,6 +156,7 @@ The reconciliation report checks:
 - Ledger transactions balance.
 - Successful payments have capture ledger transactions.
 - Successful refunds have reversing ledger transactions.
+- Payments and refunds with an unknown outcome are looked up at the provider and completed or failed; any that are still unknown are flagged.
 - Provider-success rows still stuck in `PROVIDER_SUCCEEDED_LEDGER_PENDING` after the recovery pass are flagged for operator review.
 - Orphaned payments, refunds, or ledger transactions are flagged.
 

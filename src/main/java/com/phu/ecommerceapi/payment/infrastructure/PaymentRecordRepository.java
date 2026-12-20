@@ -2,6 +2,7 @@ package com.phu.ecommerceapi.payment.infrastructure;
 
 import com.phu.ecommerceapi.payment.domain.PaymentStatus;
 import com.phu.ecommerceapi.payment.application.PaymentWebhookAttempt;
+import com.phu.ecommerceapi.payment.application.UnknownProviderOutcome;
 import com.phu.ecommerceapi.reconciliation.application.PaymentReconciliationItem;
 import com.phu.ecommerceapi.reconciliation.application.ProviderReconciliationReference;
 import jakarta.persistence.LockModeType;
@@ -105,6 +106,24 @@ public interface PaymentRecordRepository extends JpaRepository<PaymentRecord, UU
             order by customerOrder.createdAt asc
             """)
     List<UUID> findUnpaidOrderIds(@Param("createdBefore") OffsetDateTime createdBefore, Pageable pageable);
+
+    // A payment still pending without a provider id was cut off before we could save the answer.
+    @Query("""
+            select new com.phu.ecommerceapi.payment.application.UnknownProviderOutcome(
+                payment.id,
+                payment.providerCode,
+                payment.providerPaymentId,
+                payment.createdAt
+            )
+            from PaymentRecord payment
+            where payment.status = com.phu.ecommerceapi.payment.domain.PaymentStatus.PROVIDER_TIMEOUT
+               or (
+                payment.status = com.phu.ecommerceapi.payment.domain.PaymentStatus.PENDING
+                and payment.providerPaymentId is null
+               )
+            order by payment.createdAt asc
+            """)
+    List<UnknownProviderOutcome> findUnknownOutcomes(Pageable pageable);
 
     Optional<PaymentRecord> findByProviderCodeAndProviderPaymentId(String providerCode, String providerPaymentId);
 

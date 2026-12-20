@@ -10,4 +10,11 @@ public enum RefundStatus {
     public boolean isTerminal() {
         return this != PENDING;
     }
+
+    /**
+     * Whether the provider's final answer is still missing.
+     */
+    public boolean awaitsProvider() {
+        return this == PENDING || this == PROVIDER_TIMEOUT;
+    }
 }

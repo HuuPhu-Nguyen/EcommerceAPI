@@ -106,7 +106,7 @@ public class RefundController {
             ),
             @ApiResponse(
                     responseCode = "503",
-                    description = "Original payment provider is unavailable for refund routing.",
+                    description = "Original payment provider is unavailable for refund routing, or did not confirm the outcome. Repeat the request with the same Idempotency-Key to get it once it is known.",
                     content = @Content(
                             mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class),

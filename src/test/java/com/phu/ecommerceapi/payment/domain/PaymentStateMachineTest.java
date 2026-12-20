@@ -20,12 +20,16 @@ class PaymentStateMachineTest {
     }
 
     @Test
-    void failedOrUnknownPaymentDoesNotAutoRecoverFromCurrentProviderSuccess() {
-        assertThat(PaymentStateMachine.providerSucceeded(PaymentStatus.FAILED))
-                .isEqualTo(PaymentStatus.FAILED);
+    void timedOutPaymentIsSettledByTheProvidersAnswer() {
         assertThat(PaymentStateMachine.providerSucceeded(PaymentStatus.PROVIDER_TIMEOUT))
-                .isEqualTo(PaymentStatus.PROVIDER_TIMEOUT);
+                .isEqualTo(PaymentStatus.PROVIDER_SUCCEEDED_LEDGER_PENDING);
         assertThat(PaymentStateMachine.providerFailed(PaymentStatus.PROVIDER_TIMEOUT))
+                .isEqualTo(PaymentStatus.FAILED);
+    }
+
+    @Test
+    void failedPaymentDoesNotBecomeSuccessful() {
+        assertThat(PaymentStateMachine.providerSucceeded(PaymentStatus.FAILED))
                 .isEqualTo(PaymentStatus.FAILED);
     }
 

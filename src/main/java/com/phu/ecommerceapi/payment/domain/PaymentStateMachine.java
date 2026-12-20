@@ -9,7 +9,7 @@ public final class PaymentStateMachine {
 
     public static PaymentStatus providerSucceeded(PaymentStatus currentStatus) {
         PaymentStatus requiredStatus = Objects.requireNonNull(currentStatus, "payment status is required");
-        if (requiredStatus == PaymentStatus.PENDING) {
+        if (requiredStatus.awaitsProvider()) {
             return PaymentStatus.PROVIDER_SUCCEEDED_LEDGER_PENDING;
         }
         return requiredStatus;
@@ -25,7 +25,7 @@ public final class PaymentStateMachine {
 
     public static PaymentStatus providerFailed(PaymentStatus currentStatus) {
         PaymentStatus requiredStatus = Objects.requireNonNull(currentStatus, "payment status is required");
-        if (requiredStatus == PaymentStatus.PENDING || requiredStatus == PaymentStatus.PROVIDER_TIMEOUT) {
+        if (requiredStatus.awaitsProvider()) {
             return PaymentStatus.FAILED;
         }
         return requiredStatus;

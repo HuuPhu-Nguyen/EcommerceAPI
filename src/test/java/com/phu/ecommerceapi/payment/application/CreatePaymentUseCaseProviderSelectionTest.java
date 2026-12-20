@@ -12,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -259,6 +260,16 @@ class CreatePaymentUseCaseProviderSelectionTest {
         @Override
         public PaymentRefundProviderResult refundPayment(PaymentRefundProviderRequest request) {
             return PaymentRefundProviderResult.succeeded(providerCode + "_refund", "approved");
+        }
+
+        @Override
+        public Optional<PaymentProviderResult> findPayment(UUID paymentId, OffsetDateTime attemptedAt) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<PaymentRefundProviderResult> findRefund(UUID refundId, String providerPaymentId) {
+            return Optional.empty();
         }
     }
 }

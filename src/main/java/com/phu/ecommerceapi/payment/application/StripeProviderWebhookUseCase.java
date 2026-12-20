@@ -221,7 +221,14 @@ public class StripeProviderWebhookUseCase {
                 currentState.status(),
                 firstText(currentState.message(), "Stripe payment succeeded")
         );
-        paymentAttemptService.completeAttempt(paymentAttempt.paymentId(), providerResult, null);
+        PaymentAttemptResponse payment = paymentAttemptService.completeAttempt(
+                paymentAttempt.paymentId(),
+                providerResult,
+                null
+        );
+        if (PaymentStatus.FAILED.name().equals(payment.status())) {
+            return reconciliationRequired(event, "Stripe payment is locally FAILED but provider event succeeded");
+        }
         ProviderWebhookEventView processed = webhookPersistence.markProcessed(
                 event.eventId(),
                 "Stripe payment webhook applied to payment " + paymentAttempt.paymentId()

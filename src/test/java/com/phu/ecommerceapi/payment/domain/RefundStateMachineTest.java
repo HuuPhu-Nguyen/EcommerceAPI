@@ -19,9 +19,9 @@ class RefundStateMachineTest {
     }
 
     @Test
-    void providerTimeoutRefundDoesNotAutoRecoverFromCurrentProviderOutcome() {
+    void timedOutRefundIsSettledByTheProvidersAnswer() {
         assertThat(RefundStateMachine.providerSucceeded(RefundStatus.PROVIDER_TIMEOUT))
-                .isEqualTo(RefundStatus.PROVIDER_TIMEOUT);
+                .isEqualTo(RefundStatus.PROVIDER_SUCCEEDED_LEDGER_PENDING);
         assertThat(RefundStateMachine.providerFailed(RefundStatus.PROVIDER_TIMEOUT))
                 .isEqualTo(RefundStatus.FAILED);
     }

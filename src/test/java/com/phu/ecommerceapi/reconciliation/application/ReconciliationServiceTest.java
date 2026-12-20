@@ -3,6 +3,7 @@ package com.phu.ecommerceapi.reconciliation.application;
 import com.phu.ecommerceapi.ledger.domain.LedgerEntryDirection;
 import com.phu.ecommerceapi.ledger.domain.LedgerTransactionType;
 import com.phu.ecommerceapi.payment.application.PaymentIdempotencyRecoveryService;
+import com.phu.ecommerceapi.payment.application.ProviderOutcomeRecoveryService;
 import com.phu.ecommerceapi.payment.application.StripeProviderReadPort;
 import com.phu.ecommerceapi.payment.domain.PaymentStatus;
 import com.phu.ecommerceapi.payment.domain.ProviderWebhookEventType;
@@ -10,6 +11,7 @@ import com.phu.ecommerceapi.payment.domain.ProviderWebhookProcessingStatus;
 import com.phu.ecommerceapi.payment.domain.RefundStatus;
 import com.phu.ecommerceapi.shared.api.ConflictException;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +28,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
@@ -34,6 +37,7 @@ class ReconciliationServiceTest {
     private static final String PROVIDER_CLEARING_ACCOUNT = "PAYMENT_PROVIDER_CLEARING";
     private static final String ORDER_REVENUE_ACCOUNT = "ORDER_REVENUE";
 
+    private final ProviderOutcomeRecoveryService outcomeRecoveryService = mock(ProviderOutcomeRecoveryService.class);
     private final PaymentIdempotencyRecoveryService recoveryService = mock(PaymentIdempotencyRecoveryService.class);
     private final ObjectProvider<StripeProviderReadPort> stripeReadPortProvider = new EmptyStripeProvider();
 
@@ -219,6 +223,31 @@ class ReconciliationServiceTest {
                 );
     }
 
+    @Test
+    void outcomesStillUnknownAfterTheRecoveryPassAreReported() {
+        UUID paymentId = uuid(1);
+        FakeReadPort readPort = new FakeReadPort(
+                List.of(payment(paymentId, PaymentStatus.PROVIDER_TIMEOUT, null)),
+                List.of(refund(uuid(2), paymentId, RefundStatus.PROVIDER_TIMEOUT, null)),
+                List.of(),
+                List.of(),
+                List.of()
+        );
+
+        ReconciliationReport report = service(readPort, new InMemoryRunStore(), 10, 10).runReport();
+
+        assertThat(report.healthy()).isFalse();
+        assertThat(report.issues())
+                .extracting(ReconciliationIssue::code)
+                .containsExactly(
+                        ReconciliationIssueCode.PROVIDER_OUTCOME_UNKNOWN,
+                        ReconciliationIssueCode.PROVIDER_OUTCOME_UNKNOWN
+                );
+        InOrder recovery = inOrder(outcomeRecoveryService, recoveryService);
+        recovery.verify(outcomeRecoveryService).recoverUnknownOutcomes();
+        recovery.verify(recoveryService).recoverExpired();
+    }
+
     private ReconciliationService service(
             ReconciliationReadPort readPort,
             ReconciliationRunStorePort runStore,
@@ -241,6 +270,7 @@ class ReconciliationServiceTest {
                 runLock,
                 new ReconciliationProperties(batchSize, maxIssues),
                 stripeReadPortProvider,
+                outcomeRecoveryService,
                 recoveryService
         );
     }

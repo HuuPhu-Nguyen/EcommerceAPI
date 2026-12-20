@@ -45,6 +45,11 @@ final class StripeClientPaymentGateway implements StripePaymentGateway {
             );
         } catch (StripeException exception) {
             String failureCode = failureCode(exception);
+            if (mayHaveGoneThrough(exception)) {
+                throw new PaymentProviderTimeoutException(
+                        "Stripe did not confirm payment " + request.paymentId() + ": " + failureCode
+                );
+            }
             throw new StripePaymentGatewayException(
                     failureCode,
                     "Stripe payment failed: " + failureCode,
@@ -68,12 +73,26 @@ final class StripeClientPaymentGateway implements StripePaymentGateway {
             );
         } catch (StripeException exception) {
             String failureCode = failureCode(exception);
+            if (mayHaveGoneThrough(exception)) {
+                throw new PaymentProviderTimeoutException(
+                        "Stripe did not confirm refund " + request.refundId() + ": " + failureCode
+                );
+            }
             throw new StripePaymentGatewayException(
                     failureCode,
                     "Stripe refund failed: " + failureCode,
                     exception
             );
         }
+    }
+
+    /**
+     * Only a 4xx rules out that the money moved. After a server error or an unreadable answer it
+     * may have, and a conflict means that an earlier copy of the same request is still running.
+     */
+    private boolean mayHaveGoneThrough(StripeException exception) {
+        Integer status = exception.getStatusCode();
+        return status == null || status < 400 || status >= 500 || status == 409;
     }
 
     private PaymentIntentCreateParams createParams(StripePaymentIntentCreateRequest request) {

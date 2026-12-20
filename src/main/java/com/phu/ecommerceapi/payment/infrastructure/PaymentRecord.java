@@ -115,6 +115,7 @@ public class PaymentRecord {
         this.providerStatus = requireText(providerResult.providerStatus(), "provider status");
         this.failureCode = null;
         this.providerMessage = providerResult.message();
+        this.completedAt = null;
     }
 
     public void finalizeProviderSucceeded() {
@@ -135,7 +136,9 @@ public class PaymentRecord {
             return;
         }
         this.status = nextStatus;
-        this.providerPaymentId = requireText(providerResult.providerPaymentId(), "provider payment id");
+        if (providerResult.providerPaymentId() != null) {
+            this.providerPaymentId = providerResult.providerPaymentId();
+        }
         this.providerStatus = requireText(providerResult.providerStatus(), "provider status");
         this.failureCode = requireText(providerResult.failureCode(), "provider failure code");
         this.providerMessage = providerResult.message();
@@ -143,12 +146,15 @@ public class PaymentRecord {
     }
 
     public boolean markPending(PaymentProviderResult providerResult) {
-        if (status.isTerminal()) {
+        if (!status.awaitsProvider()) {
             return false;
         }
+        this.status = PaymentStatus.PENDING;
         this.providerPaymentId = requireText(providerResult.providerPaymentId(), "provider payment id");
         this.providerStatus = requireText(providerResult.providerStatus(), "provider status");
+        this.failureCode = null;
         this.providerMessage = providerResult.message();
+        this.completedAt = null;
         return true;
     }
 

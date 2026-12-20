@@ -8,15 +8,18 @@ import com.phu.ecommerceapi.payment.application.RefundAttemptUpdate;
 import com.phu.ecommerceapi.payment.application.RefundAttemptView;
 import com.phu.ecommerceapi.payment.application.RefundWebhookAttempt;
 import com.phu.ecommerceapi.payment.application.RefundablePayment;
+import com.phu.ecommerceapi.payment.application.UnknownProviderOutcome;
 import com.phu.ecommerceapi.payment.domain.PaymentStatus;
 import com.phu.ecommerceapi.payment.domain.RefundStatus;
 import com.phu.ecommerceapi.shared.api.ConflictException;
 import com.phu.ecommerceapi.shared.api.NotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -154,6 +157,11 @@ public class JpaRefundAttemptPersistenceAdapter implements RefundAttemptPersiste
             );
         }
         return Optional.empty();
+    }
+
+    @Override
+    public List<UnknownProviderOutcome> findUnknownOutcomes(int limit) {
+        return refundRepository.findUnknownOutcomes(PageRequest.of(0, limit));
     }
 
     private RefundRecord findForUpdate(UUID refundId) {

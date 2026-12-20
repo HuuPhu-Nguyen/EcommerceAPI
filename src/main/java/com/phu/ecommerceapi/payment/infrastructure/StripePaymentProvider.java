@@ -8,14 +8,17 @@ import com.phu.ecommerceapi.payment.application.PaymentProviderResult;
 import com.phu.ecommerceapi.payment.application.PaymentProviderTimeoutException;
 import com.phu.ecommerceapi.payment.application.PaymentRefundProviderRequest;
 import com.phu.ecommerceapi.payment.application.PaymentRefundProviderResult;
+import com.phu.ecommerceapi.payment.application.StripeProviderReadPort;
 import com.phu.ecommerceapi.shared.observability.BusinessMetrics;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -25,19 +28,25 @@ public class StripePaymentProvider implements PaymentProvider {
     static final BigDecimal MINIMUM_USD_AMOUNT = new BigDecimal("0.50");
     static final BigDecimal MAXIMUM_USD_AMOUNT = new BigDecimal("999999.99");
 
+    static final String PAYMENT_ID_METADATA_KEY = "internalPaymentId";
+    static final String REFUND_ID_METADATA_KEY = "internalRefundId";
+
     private static final String PROVIDER_CODE = "stripe";
     private static final String PAYMENT_METHOD_TOKEN_METADATA_KEY = "paymentMethodToken";
 
     private final ObjectProvider<StripePaymentGateway> stripeGateway;
+    private final ObjectProvider<StripeProviderReadPort> stripeReads;
     private final AppProperties appProperties;
     private final BusinessMetrics businessMetrics;
 
     public StripePaymentProvider(
             ObjectProvider<StripePaymentGateway> stripeGateway,
+            ObjectProvider<StripeProviderReadPort> stripeReads,
             AppProperties appProperties,
             BusinessMetrics businessMetrics
     ) {
         this.stripeGateway = stripeGateway;
+        this.stripeReads = stripeReads;
         this.appProperties = appProperties;
         this.businessMetrics = businessMetrics;
     }
@@ -113,6 +122,26 @@ public class StripePaymentProvider implements PaymentProvider {
         }
     }
 
+    @Override
+    public Optional<PaymentProviderResult> findPayment(UUID paymentId, OffsetDateTime attemptedAt) {
+        return reads().findPaymentIntent(paymentId, attemptedAt)
+                .map(paymentIntent -> mapPaymentIntentResult(new StripePaymentIntentResult(
+                        paymentIntent.providerPaymentId(),
+                        paymentIntent.status(),
+                        paymentIntent.failureCode()
+                )));
+    }
+
+    @Override
+    public Optional<PaymentRefundProviderResult> findRefund(UUID refundId, String providerPaymentId) {
+        return reads().findRefund(refundId, providerPaymentId)
+                .map(refund -> mapRefundResult(new StripeRefundResult(
+                        refund.providerRefundId(),
+                        refund.status(),
+                        refund.failureCode()
+                )));
+    }
+
     static long amountToMinorUnits(BigDecimal amount, String currency) {
         if (!"USD".equals(normalizeCurrency(currency))) {
             throw new IllegalArgumentException("Stripe provider currently supports USD only");
@@ -146,10 +175,10 @@ public class StripePaymentProvider implements PaymentProvider {
                             stripeStatus,
                             "Stripe payment is pending: " + stripeStatus
                     );
-            default -> PaymentProviderResult.failed(
+            // A status we do not know is no proof of failure, so it must not allow another charge.
+            default -> PaymentProviderResult.pending(
                     result.paymentIntentId(),
                     stripeStatus,
-                    "stripe_unmapped_status",
                     "Stripe payment status is unsupported: " + stripeStatus
             );
         };
@@ -171,9 +200,8 @@ public class StripePaymentProvider implements PaymentProvider {
                     result.refundId(),
                     "Stripe refund is pending: " + stripeStatus
             );
-            default -> PaymentRefundProviderResult.failed(
+            default -> PaymentRefundProviderResult.pending(
                     result.refundId(),
-                    "stripe_unmapped_status",
                     "Stripe refund status is unsupported: " + stripeStatus
             );
         };
@@ -187,6 +215,14 @@ public class StripePaymentProvider implements PaymentProvider {
         return gateway;
     }
 
+    private StripeProviderReadPort reads() {
+        StripeProviderReadPort reads = stripeReads.getIfAvailable();
+        if (reads == null) {
+            throw new IllegalStateException("Stripe is not configured");
+        }
+        return reads;
+    }
+
     private String paymentMethodToken(PaymentProviderRequest request) {
         String token = request.metadata().get(PAYMENT_METHOD_TOKEN_METADATA_KEY);
         if (token == null || token.isBlank()) {
@@ -197,7 +233,7 @@ public class StripePaymentProvider implements PaymentProvider {
 
     private Map<String, String> stripeMetadata(PaymentProviderRequest request) {
         return Map.of(
-                "internalPaymentId", request.paymentId().toString(),
+                PAYMENT_ID_METADATA_KEY, request.paymentId().toString(),
                 "orderId", request.orderId().toString(),
                 "providerCode", providerCode(),
                 "environment", appProperties.environment()
@@ -206,7 +242,7 @@ public class StripePaymentProvider implements PaymentProvider {
 
     private Map<String, String> stripeRefundMetadata(PaymentRefundProviderRequest request) {
         return Map.of(
-                "internalRefundId", request.refundId().toString(),
+                REFUND_ID_METADATA_KEY, request.refundId().toString(),
                 "paymentId", request.paymentId().toString(),
                 "providerCode", providerCode(),
                 "environment", appProperties.environment()

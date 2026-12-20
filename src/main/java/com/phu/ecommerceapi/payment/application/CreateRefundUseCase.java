@@ -88,7 +88,6 @@ public class CreateRefundUseCase {
         );
 
         RefundAttemptResponse response;
-        int httpStatus = HttpStatus.OK.value();
         try {
             PaymentRefundProviderResult providerResult = refundProvider.refundPayment(new PaymentRefundProviderRequest(
                     attempt.refundId(),
@@ -106,11 +105,21 @@ public class CreateRefundUseCase {
                     exception.getMessage(),
                     command.currentUser()
             );
-            httpStatus = HttpStatus.SERVICE_UNAVAILABLE.value();
         }
+        return answer(idempotencyDecision.recordId(), response);
+    }
 
+    /**
+     * Saves the answer for repeats of the same request, unless the outcome is still unknown. A
+     * repeat then looks again, so it gets the real outcome as soon as we know it.
+     */
+    private CreateRefundResult answer(long idempotencyRecordId, RefundAttemptResponse response) {
         String responseBody = serialize(response);
-        idempotencyService.complete(idempotencyDecision.recordId(), httpStatus, responseBody);
+        if (PROVIDER_TIMEOUT_STATUS.equals(response.status())) {
+            return new CreateRefundResult(HttpStatus.SERVICE_UNAVAILABLE.value(), responseBody);
+        }
+        int httpStatus = HttpStatus.OK.value();
+        idempotencyService.complete(idempotencyRecordId, httpStatus, responseBody);
         return new CreateRefundResult(httpStatus, responseBody);
     }
 
@@ -147,20 +156,13 @@ public class CreateRefundUseCase {
         RefundAttemptResponse response = refundAttemptService.findAttemptResponse(decision.resourceId())
                 .orElseThrow(() -> new ConflictException("Refund request is already in progress"));
 
-        if (PROVIDER_TIMEOUT_STATUS.equals(response.status())) {
-            throw new ConflictException("Refund provider outcome is unknown; retry after reconciliation");
-        }
         if (PROVIDER_SUCCEEDED_LEDGER_PENDING_STATUS.equals(response.status())) {
             response = refundAttemptService.finalizeProviderSucceededRefund(decision.resourceId(), actor);
         }
         if (PENDING_STATUS.equals(response.status()) && response.providerRefundId() == null) {
             throw new ConflictException("Refund request is already in progress");
         }
-
-        int httpStatus = HttpStatus.OK.value();
-        String responseBody = serialize(response);
-        idempotencyService.complete(decision.recordId(), httpStatus, responseBody);
-        return new CreateRefundResult(httpStatus, responseBody);
+        return answer(decision.recordId(), response);
     }
 
     private long resolveCustomerId(CurrentUser currentUser) {

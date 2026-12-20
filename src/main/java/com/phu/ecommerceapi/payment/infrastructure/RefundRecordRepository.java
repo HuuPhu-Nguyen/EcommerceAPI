@@ -3,6 +3,7 @@ package com.phu.ecommerceapi.payment.infrastructure;
 import com.phu.ecommerceapi.reconciliation.application.ProviderReconciliationReference;
 import com.phu.ecommerceapi.reconciliation.application.RefundReconciliationItem;
 import com.phu.ecommerceapi.payment.application.RefundWebhookAttempt;
+import com.phu.ecommerceapi.payment.application.UnknownProviderOutcome;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -73,6 +74,25 @@ public interface RefundRecordRepository extends JpaRepository<RefundRecord, UUID
             @Param("providerCodes") Collection<String> providerCodes,
             @Param("providerRefundIds") Collection<String> providerRefundIds
     );
+
+    // A refund still pending without a provider id was cut off before we could save the answer.
+    @Query("""
+            select new com.phu.ecommerceapi.payment.application.UnknownProviderOutcome(
+                refund.id,
+                refund.providerCode,
+                payment.providerPaymentId,
+                refund.createdAt
+            )
+            from RefundRecord refund
+            join refund.payment payment
+            where refund.status = com.phu.ecommerceapi.payment.domain.RefundStatus.PROVIDER_TIMEOUT
+               or (
+                refund.status = com.phu.ecommerceapi.payment.domain.RefundStatus.PENDING
+                and refund.providerRefundId is null
+               )
+            order by refund.createdAt asc
+            """)
+    List<UnknownProviderOutcome> findUnknownOutcomes(Pageable pageable);
 
     boolean existsByPaymentId(UUID paymentId);
 

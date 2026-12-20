@@ -122,6 +122,7 @@ public class RefundRecord {
         this.providerStatus = providerResult.status().name();
         this.failureCode = null;
         this.providerMessage = providerResult.message();
+        this.completedAt = null;
     }
 
     public void finalizeProviderSucceeded() {
@@ -142,7 +143,9 @@ public class RefundRecord {
             return;
         }
         this.status = nextStatus;
-        this.providerRefundId = requireText(providerResult.providerRefundId(), "provider refund id");
+        if (providerResult.providerRefundId() != null) {
+            this.providerRefundId = providerResult.providerRefundId();
+        }
         this.providerStatus = providerResult.status().name();
         this.failureCode = requireText(providerResult.failureCode(), "provider refund failure code");
         this.providerMessage = providerResult.message();
@@ -150,12 +153,15 @@ public class RefundRecord {
     }
 
     public boolean markPending(PaymentRefundProviderResult providerResult) {
-        if (status.isTerminal()) {
+        if (!status.awaitsProvider()) {
             return false;
         }
+        this.status = RefundStatus.PENDING;
         this.providerRefundId = requireText(providerResult.providerRefundId(), "provider refund id");
         this.providerStatus = providerResult.status().name();
+        this.failureCode = null;
         this.providerMessage = providerResult.message();
+        this.completedAt = null;
         return true;
     }
 

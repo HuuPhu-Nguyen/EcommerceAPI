@@ -12,8 +12,10 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -107,6 +109,17 @@ public class FakePaymentProvider implements PaymentProvider {
             return refundDuplicate(previousResult);
         }
         return result;
+    }
+
+    // A simulated timeout never processes the request, so there is nothing to find.
+    @Override
+    public Optional<PaymentProviderResult> findPayment(UUID paymentId, OffsetDateTime attemptedAt) {
+        return Optional.empty();
+    }
+
+    @Override
+    public Optional<PaymentRefundProviderResult> findRefund(UUID refundId, String providerPaymentId) {
+        return Optional.empty();
     }
 
     private PaymentProviderResult duplicate(PaymentProviderResult existingResult) {

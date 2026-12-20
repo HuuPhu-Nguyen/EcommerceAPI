@@ -1,5 +1,6 @@
 package com.phu.ecommerceapi.payment.application;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,4 +27,6 @@ public interface RefundAttemptPersistencePort {
             UUID refundId,
             String providerRefundId
     );
+
+    List<UnknownProviderOutcome> findUnknownOutcomes(int limit);
 }

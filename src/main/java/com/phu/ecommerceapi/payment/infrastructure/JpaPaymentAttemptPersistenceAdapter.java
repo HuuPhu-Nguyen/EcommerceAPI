@@ -10,14 +10,17 @@ import com.phu.ecommerceapi.payment.application.PaymentAttemptView;
 import com.phu.ecommerceapi.payment.application.PaymentPayableOrder;
 import com.phu.ecommerceapi.payment.application.PaymentProviderResult;
 import com.phu.ecommerceapi.payment.application.PaymentWebhookAttempt;
+import com.phu.ecommerceapi.payment.application.UnknownProviderOutcome;
 import com.phu.ecommerceapi.payment.domain.PaymentStatus;
 import com.phu.ecommerceapi.shared.api.ConflictException;
 import com.phu.ecommerceapi.shared.api.NotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -160,6 +163,11 @@ public class JpaPaymentAttemptPersistenceAdapter implements PaymentAttemptPersis
             );
         }
         return Optional.empty();
+    }
+
+    @Override
+    public List<UnknownProviderOutcome> findUnknownOutcomes(int limit) {
+        return paymentRepository.findUnknownOutcomes(PageRequest.of(0, limit));
     }
 
     private PaymentRecord findForUpdate(UUID paymentId) {

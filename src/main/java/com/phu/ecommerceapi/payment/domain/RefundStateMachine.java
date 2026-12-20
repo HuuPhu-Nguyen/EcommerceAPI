@@ -9,7 +9,7 @@ public final class RefundStateMachine {
 
     public static RefundStatus providerSucceeded(RefundStatus currentStatus) {
         RefundStatus requiredStatus = Objects.requireNonNull(currentStatus, "refund status is required");
-        if (requiredStatus == RefundStatus.PENDING) {
+        if (requiredStatus.awaitsProvider()) {
             return RefundStatus.PROVIDER_SUCCEEDED_LEDGER_PENDING;
         }
         return requiredStatus;
@@ -25,7 +25,7 @@ public final class RefundStateMachine {
 
     public static RefundStatus providerFailed(RefundStatus currentStatus) {
         RefundStatus requiredStatus = Objects.requireNonNull(currentStatus, "refund status is required");
-        if (requiredStatus == RefundStatus.PENDING || requiredStatus == RefundStatus.PROVIDER_TIMEOUT) {
+        if (requiredStatus.awaitsProvider()) {
             return RefundStatus.FAILED;
         }
         return requiredStatus;

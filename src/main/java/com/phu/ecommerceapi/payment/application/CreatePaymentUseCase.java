@@ -106,7 +106,6 @@ public class CreatePaymentUseCase {
         );
 
         PaymentAttemptResponse response;
-        int httpStatus = HttpStatus.OK.value();
         try {
             PaymentProviderResult providerResult = paymentProvider.createPayment(new PaymentProviderRequest(
                     attempt.paymentId(),
@@ -123,11 +122,21 @@ public class CreatePaymentUseCase {
                     exception.getMessage(),
                     command.currentUser()
             );
-            httpStatus = HttpStatus.SERVICE_UNAVAILABLE.value();
         }
+        return answer(idempotencyDecision.recordId(), response);
+    }
 
+    /**
+     * Saves the answer for repeats of the same request, unless the outcome is still unknown. A
+     * repeat then looks again, so it gets the real outcome as soon as we know it.
+     */
+    private CreatePaymentResult answer(long idempotencyRecordId, PaymentAttemptResponse response) {
         String responseBody = serialize(response);
-        idempotencyService.complete(idempotencyDecision.recordId(), httpStatus, responseBody);
+        if (PROVIDER_TIMEOUT_STATUS.equals(response.status())) {
+            return new CreatePaymentResult(HttpStatus.SERVICE_UNAVAILABLE.value(), responseBody);
+        }
+        int httpStatus = HttpStatus.OK.value();
+        idempotencyService.complete(idempotencyRecordId, httpStatus, responseBody);
         return new CreatePaymentResult(httpStatus, responseBody);
     }
 
@@ -148,20 +157,13 @@ public class CreatePaymentUseCase {
         PaymentAttemptResponse response = paymentAttemptService.findAttemptResponse(decision.resourceId())
                 .orElseThrow(() -> new ConflictException("Payment request is already in progress"));
 
-        if (PROVIDER_TIMEOUT_STATUS.equals(response.status())) {
-            throw new ConflictException("Payment provider outcome is unknown; retry after reconciliation");
-        }
         if (PROVIDER_SUCCEEDED_LEDGER_PENDING_STATUS.equals(response.status())) {
             response = paymentAttemptService.finalizeProviderSucceededPayment(decision.resourceId(), actor);
         }
         if (PENDING_STATUS.equals(response.status()) && response.providerPaymentId() == null) {
             throw new ConflictException("Payment request is already in progress");
         }
-
-        int httpStatus = HttpStatus.OK.value();
-        String responseBody = serialize(response);
-        idempotencyService.complete(decision.recordId(), httpStatus, responseBody);
-        return new CreatePaymentResult(httpStatus, responseBody);
+        return answer(decision.recordId(), response);
     }
 
     private long resolveCustomerId(CurrentUser currentUser) {

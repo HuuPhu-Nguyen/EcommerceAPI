@@ -10,10 +10,12 @@ public record PaymentRefundProviderResult(
 ) {
 
     public PaymentRefundProviderResult {
-        if (providerRefundId == null || providerRefundId.isBlank()) {
+        Objects.requireNonNull(status, "provider refund status is required");
+        providerRefundId = providerRefundId == null || providerRefundId.isBlank() ? null : providerRefundId.trim();
+        // Only a refund the provider never recorded has no id.
+        if (providerRefundId == null && status != PaymentProviderStatus.FAILED) {
             throw new IllegalArgumentException("Provider refund id is required");
         }
-        Objects.requireNonNull(status, "provider refund status is required");
     }
 
     public static PaymentRefundProviderResult succeeded(String providerRefundId, String message) {

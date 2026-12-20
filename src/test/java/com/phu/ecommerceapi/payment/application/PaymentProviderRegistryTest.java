@@ -5,8 +5,11 @@ import com.phu.ecommerceapi.payment.infrastructure.FakePaymentProvider;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -170,6 +173,16 @@ class PaymentProviderRegistryTest {
         @Override
         public PaymentRefundProviderResult refundPayment(PaymentRefundProviderRequest request) {
             return PaymentRefundProviderResult.succeeded(providerCode + "_refund", "approved");
+        }
+
+        @Override
+        public Optional<PaymentProviderResult> findPayment(UUID paymentId, OffsetDateTime attemptedAt) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<PaymentRefundProviderResult> findRefund(UUID refundId, String providerPaymentId) {
+            return Optional.empty();
         }
     }
 }

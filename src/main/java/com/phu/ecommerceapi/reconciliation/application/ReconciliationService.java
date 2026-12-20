@@ -3,6 +3,7 @@ package com.phu.ecommerceapi.reconciliation.application;
 import com.phu.ecommerceapi.ledger.domain.LedgerEntryDirection;
 import com.phu.ecommerceapi.ledger.domain.LedgerTransactionType;
 import com.phu.ecommerceapi.payment.application.PaymentIdempotencyRecoveryService;
+import com.phu.ecommerceapi.payment.application.ProviderOutcomeRecoveryService;
 import com.phu.ecommerceapi.payment.application.StripePaymentIntentSnapshot;
 import com.phu.ecommerceapi.payment.application.StripeProviderReadPort;
 import com.phu.ecommerceapi.payment.application.StripeRefundSnapshot;
@@ -51,6 +52,7 @@ public class ReconciliationService {
     private final ReconciliationRunLockPort runLockPort;
     private final ReconciliationProperties properties;
     private final ObjectProvider<StripeProviderReadPort> stripeProviderReadPort;
+    private final ProviderOutcomeRecoveryService providerOutcomeRecoveryService;
     private final PaymentIdempotencyRecoveryService paymentIdempotencyRecoveryService;
 
     public ReconciliationService(
@@ -59,6 +61,7 @@ public class ReconciliationService {
             ReconciliationRunLockPort runLockPort,
             ReconciliationProperties properties,
             ObjectProvider<StripeProviderReadPort> stripeProviderReadPort,
+            ProviderOutcomeRecoveryService providerOutcomeRecoveryService,
             PaymentIdempotencyRecoveryService paymentIdempotencyRecoveryService
     ) {
         this.reconciliationReadPort = reconciliationReadPort;
@@ -66,6 +69,7 @@ public class ReconciliationService {
         this.runLockPort = runLockPort;
         this.properties = properties;
         this.stripeProviderReadPort = stripeProviderReadPort;
+        this.providerOutcomeRecoveryService = providerOutcomeRecoveryService;
         this.paymentIdempotencyRecoveryService = paymentIdempotencyRecoveryService;
     }
 
@@ -95,6 +99,7 @@ public class ReconciliationService {
     private ReconciliationReport runReportWithLock() {
         UUID runId = runStorePort.startRun(Instant.now().truncatedTo(ChronoUnit.MILLIS));
         try {
+            providerOutcomeRecoveryService.recoverUnknownOutcomes();
             paymentIdempotencyRecoveryService.recoverExpired();
 
             ReconciliationRunAccumulator accumulator = new ReconciliationRunAccumulator(
@@ -215,6 +220,16 @@ public class ReconciliationService {
                 continue;
             }
 
+            if (payment.status() == PaymentStatus.PROVIDER_TIMEOUT) {
+                accumulator.add(issue(
+                        ReconciliationIssueCode.PROVIDER_OUTCOME_UNKNOWN,
+                        PAYMENT_RESOURCE,
+                        payment.id().toString(),
+                        "Provider never confirmed this payment, so the customer may have been charged"
+                ));
+                continue;
+            }
+
             if (payment.status() == PaymentStatus.PROVIDER_SUCCEEDED_LEDGER_PENDING) {
                 accumulator.add(issue(
                         ReconciliationIssueCode.PROVIDER_SUCCESS_LOCAL_COMPLETION_PENDING,
@@ -294,6 +309,16 @@ public class ReconciliationService {
                         REFUND_RESOURCE,
                         refund.id().toString(),
                         "Refund provider code is missing or unsupported: provider=" + providerLabel(providerCode)
+                ));
+                continue;
+            }
+
+            if (refund.status() == RefundStatus.PROVIDER_TIMEOUT) {
+                accumulator.add(issue(
+                        ReconciliationIssueCode.PROVIDER_OUTCOME_UNKNOWN,
+                        REFUND_RESOURCE,
+                        refund.id().toString(),
+                        "Provider never confirmed this refund, so the customer may have been paid back"
                 ));
                 continue;
             }

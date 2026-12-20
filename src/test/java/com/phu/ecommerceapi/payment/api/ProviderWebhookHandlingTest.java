@@ -184,6 +184,27 @@ class ProviderWebhookHandlingTest {
     }
 
     @Test
+    void paymentSucceededWebhookCompletesTimedOutPayment() throws Exception {
+        PaymentFixture fixture = pendingPayment("webhook-after-timeout@example.com");
+        paymentAttemptService.markProviderTimeout(fixture.paymentId(), "timed out", null);
+
+        sendWebhook(paymentWebhookJson(
+                        "evt-payment-success-after-timeout",
+                        "payment.succeeded",
+                        fixture.paymentId(),
+                        "fake_webhook_payment_" + UUID.randomUUID(),
+                        null,
+                        "payment completed by webhook"
+                ))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PROCESSED"));
+
+        assertThat(orderRepository.findById(fixture.orderId()).orElseThrow().getStatus())
+                .isEqualTo(OrderStatus.PAID);
+        assertThat(paymentCaptureTransactions()).hasSize(1);
+    }
+
+    @Test
     void duplicateWebhookEventIsSafeNoop() throws Exception {
         String username = "webhook-duplicate@example.com";
         PaymentFixture fixture = pendingPayment(username);

@@ -81,6 +81,7 @@ class StripePaymentProviderTest {
         assertThat(mapStatus("processing", null).status()).isEqualTo(PaymentProviderStatus.PENDING);
         assertThat(mapStatus("requires_action", null).status()).isEqualTo(PaymentProviderStatus.PENDING);
         assertThat(mapStatus("requires_capture", null).status()).isEqualTo(PaymentProviderStatus.PENDING);
+        assertThat(mapStatus("status_added_later", null).status()).isEqualTo(PaymentProviderStatus.PENDING);
     }
 
     @Test
@@ -94,6 +95,7 @@ class StripePaymentProviderTest {
         assertThat(mapRefundStatus("canceled", null).status()).isEqualTo(PaymentProviderStatus.FAILED);
         assertThat(mapRefundStatus("pending", null).status()).isEqualTo(PaymentProviderStatus.PENDING);
         assertThat(mapRefundStatus("requires_action", null).status()).isEqualTo(PaymentProviderStatus.PENDING);
+        assertThat(mapRefundStatus("status_added_later", null).status()).isEqualTo(PaymentProviderStatus.PENDING);
     }
 
     @Test
@@ -264,6 +266,7 @@ class StripePaymentProviderTest {
     private StripePaymentProvider provider(StripePaymentGateway gateway) {
         return new StripePaymentProvider(
                 objectProvider(gateway),
+                objectProvider(null),
                 appProperties(),
                 new BusinessMetrics(new SimpleMeterRegistry())
         );
@@ -291,11 +294,11 @@ class StripePaymentProviderTest {
         );
     }
 
-    private ObjectProvider<StripePaymentGateway> objectProvider(StripePaymentGateway gateway) {
+    private <T> ObjectProvider<T> objectProvider(T bean) {
         return new ObjectProvider<>() {
             @Override
-            public StripePaymentGateway getIfAvailable() {
-                return gateway;
+            public T getIfAvailable() {
+                return bean;
             }
         };
     }
