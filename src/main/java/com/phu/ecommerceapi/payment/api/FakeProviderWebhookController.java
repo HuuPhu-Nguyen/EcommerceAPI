@@ -3,6 +3,7 @@ package com.phu.ecommerceapi.payment.api;
 import com.phu.ecommerceapi.config.FakeProviderEnabledCondition;
 import com.phu.ecommerceapi.payment.application.FakeProviderWebhookUseCase;
 import com.phu.ecommerceapi.payment.application.ProviderWebhookCommand;
+import com.phu.ecommerceapi.payment.application.ProviderWebhookResponse;
 import com.phu.ecommerceapi.payment.application.ProviderWebhookResult;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.http.ResponseEntity;
@@ -54,8 +55,8 @@ public class FakeProviderWebhookController {
                 request.message()
         ));
         return ResponseEntity
-                .status(result.httpStatus())
-                .body(ProviderWebhookResponse.from(result.response()));
+                .status(WebhookHttpStatus.of(result.outcome()))
+                .body(result.response());
     }
 
     private FakeProviderWebhookRequest parseRequest(String requestBody) {

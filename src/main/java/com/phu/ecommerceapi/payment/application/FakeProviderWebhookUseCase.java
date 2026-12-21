@@ -7,7 +7,6 @@ import com.phu.ecommerceapi.config.FakeProviderEnabledCondition;
 import com.phu.ecommerceapi.payment.domain.ProviderWebhookProcessingStatus;
 import com.phu.ecommerceapi.shared.observability.BusinessMetrics;
 import org.springframework.context.annotation.Conditional;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,7 +19,7 @@ import java.util.Optional;
 
 @Service
 @Conditional(FakeProviderEnabledCondition.class)
-public class FakeProviderWebhookUseCase implements ProviderWebhookHandler {
+public class FakeProviderWebhookUseCase {
 
     private static final String PROVIDER_CODE = "fake";
     private static final String WEBHOOK_RESOURCE_TYPE = "PROVIDER_WEBHOOK";
@@ -54,7 +53,6 @@ public class FakeProviderWebhookUseCase implements ProviderWebhookHandler {
         this.businessMetrics = businessMetrics;
     }
 
-    @Override
     @Transactional
     public ProviderWebhookResult handle(ProviderWebhookCommand command) {
         assertFakeWebhook(command);
@@ -68,8 +66,8 @@ public class FakeProviderWebhookUseCase implements ProviderWebhookHandler {
             recordAudit(command, "PROVIDER_WEBHOOK_PAYLOAD_CONFLICT", "REJECTED", "payload hash mismatch");
             businessMetrics.providerWebhook(PROVIDER_CODE, ProviderWebhookProcessingStatus.REJECTED.name());
             return new ProviderWebhookResult(
-                    HttpStatus.CONFLICT.value(),
-                    new ProviderWebhookHandlingResponse(
+                    ProviderWebhookOutcome.EVENT_ID_REUSED,
+                    new ProviderWebhookResponse(
                             command.providerEventId(),
                             "REJECTED",
                             "Provider event id was reused with a different payload"
@@ -146,7 +144,7 @@ public class FakeProviderWebhookUseCase implements ProviderWebhookHandler {
                 "Payment webhook applied to payment " + paymentAttempt.paymentId()
         );
         recordAudit("PROVIDER_WEBHOOK_PROCESSED", processed);
-        return response(HttpStatus.OK, processed);
+        return response(ProviderWebhookOutcome.HANDLED, processed);
     }
 
     private ProviderWebhookResult processRefundEvent(
@@ -183,7 +181,7 @@ public class FakeProviderWebhookUseCase implements ProviderWebhookHandler {
                 "Refund webhook applied to refund " + refundAttempt.refundId()
         );
         recordAudit("PROVIDER_WEBHOOK_PROCESSED", processed);
-        return response(HttpStatus.OK, processed);
+        return response(ProviderWebhookOutcome.HANDLED, processed);
     }
 
     private Optional<PaymentWebhookAttempt> findPayment(ProviderWebhookCommand command) {
@@ -204,34 +202,34 @@ public class FakeProviderWebhookUseCase implements ProviderWebhookHandler {
 
     private ProviderWebhookResult duplicateResponse(ProviderWebhookEventView event) {
         businessMetrics.providerWebhook(PROVIDER_CODE, "DUPLICATE");
-        ProviderWebhookHandlingResponse response = new ProviderWebhookHandlingResponse(
+        ProviderWebhookResponse response = new ProviderWebhookResponse(
                 event.providerEventId(),
                 "DUPLICATE",
                 "Provider webhook event was already received"
         );
-        return new ProviderWebhookResult(HttpStatus.OK.value(), response);
+        return new ProviderWebhookResult(ProviderWebhookOutcome.HANDLED, response);
     }
 
     private ProviderWebhookResult ignored(ProviderWebhookEventView event, String message) {
         ProviderWebhookEventView ignored = webhookPersistence.markIgnored(event.eventId(), message);
         recordAudit("PROVIDER_WEBHOOK_IGNORED", ignored);
-        return response(HttpStatus.OK, ignored);
+        return response(ProviderWebhookOutcome.HANDLED, ignored);
     }
 
     private ProviderWebhookResult rejected(ProviderWebhookEventView event, String message) {
         ProviderWebhookEventView rejected = webhookPersistence.markRejected(event.eventId(), message);
         recordAudit("PROVIDER_WEBHOOK_REJECTED", rejected);
-        return response(HttpStatus.ACCEPTED, rejected);
+        return response(ProviderWebhookOutcome.NEEDS_FOLLOW_UP, rejected);
     }
 
-    private ProviderWebhookResult response(HttpStatus httpStatus, ProviderWebhookEventView event) {
+    private ProviderWebhookResult response(ProviderWebhookOutcome outcome, ProviderWebhookEventView event) {
         businessMetrics.providerWebhook(PROVIDER_CODE, event.processingStatus().name());
-        ProviderWebhookHandlingResponse response = new ProviderWebhookHandlingResponse(
+        ProviderWebhookResponse response = new ProviderWebhookResponse(
                 event.providerEventId(),
                 event.processingStatus().name(),
                 event.processingMessage()
         );
-        return new ProviderWebhookResult(httpStatus.value(), response);
+        return new ProviderWebhookResult(outcome, response);
     }
 
     private boolean isValidSecret(String webhookSecret) {
@@ -246,8 +244,8 @@ public class FakeProviderWebhookUseCase implements ProviderWebhookHandler {
         recordAudit(command, "PROVIDER_WEBHOOK_AUTH_FAILED", "REJECTED", "invalid fake provider webhook secret");
         businessMetrics.providerWebhook(PROVIDER_CODE, ProviderWebhookProcessingStatus.REJECTED.name());
         return new ProviderWebhookResult(
-                HttpStatus.FORBIDDEN.value(),
-                new ProviderWebhookHandlingResponse(
+                ProviderWebhookOutcome.NOT_AUTHENTIC,
+                new ProviderWebhookResponse(
                         command.providerEventId(),
                         "REJECTED",
                         "Invalid provider webhook secret"

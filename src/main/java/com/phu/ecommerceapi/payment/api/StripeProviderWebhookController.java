@@ -1,5 +1,6 @@
 package com.phu.ecommerceapi.payment.api;
 
+import com.phu.ecommerceapi.payment.application.ProviderWebhookResponse;
 import com.phu.ecommerceapi.payment.application.ProviderWebhookResult;
 import com.phu.ecommerceapi.payment.application.StripeProviderWebhookUseCase;
 import com.phu.ecommerceapi.shared.api.OpenApiExamples;
@@ -98,7 +99,7 @@ public class StripeProviderWebhookController {
     ) {
         ProviderWebhookResult result = stripeProviderWebhookUseCase.handle(signatureHeader, requestBody);
         return ResponseEntity
-                .status(result.httpStatus())
-                .body(ProviderWebhookResponse.from(result.response()));
+                .status(WebhookHttpStatus.of(result.outcome()))
+                .body(result.response());
     }
 }

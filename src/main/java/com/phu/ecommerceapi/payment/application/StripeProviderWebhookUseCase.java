@@ -7,7 +7,6 @@ import com.phu.ecommerceapi.payment.domain.ProviderWebhookProcessingStatus;
 import com.phu.ecommerceapi.payment.domain.RefundStatus;
 import com.phu.ecommerceapi.shared.observability.BusinessMetrics;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -82,8 +81,8 @@ public class StripeProviderWebhookUseCase {
             );
             businessMetrics.providerWebhook(PROVIDER_CODE, ProviderWebhookProcessingStatus.REJECTED.name());
             return new ProviderWebhookResult(
-                    HttpStatus.CONFLICT.value(),
-                    new ProviderWebhookHandlingResponse(
+                    ProviderWebhookOutcome.EVENT_ID_REUSED,
+                    new ProviderWebhookResponse(
                             stripeEvent.eventId(),
                             ProviderWebhookProcessingStatus.REJECTED.name(),
                             "Provider event id was reused with a different payload"
@@ -208,7 +207,7 @@ public class StripeProviderWebhookUseCase {
                 "Stripe payment webhook applied to payment " + paymentAttempt.paymentId()
         );
         recordAudit("PROVIDER_WEBHOOK_PROCESSED", processed);
-        return response(HttpStatus.OK, processed);
+        return response(ProviderWebhookOutcome.HANDLED, processed);
     }
 
     private ProviderWebhookResult completePaymentSucceeded(
@@ -234,7 +233,7 @@ public class StripeProviderWebhookUseCase {
                 "Stripe payment webhook applied to payment " + paymentAttempt.paymentId()
         );
         recordAudit("PROVIDER_WEBHOOK_PROCESSED", processed);
-        return response(HttpStatus.OK, processed);
+        return response(ProviderWebhookOutcome.HANDLED, processed);
     }
 
     private ProviderWebhookResult processRefundSucceeded(
@@ -318,7 +317,7 @@ public class StripeProviderWebhookUseCase {
                 "Stripe refund webhook applied to refund " + refundAttempt.refundId()
         );
         recordAudit("PROVIDER_WEBHOOK_PROCESSED", processed);
-        return response(HttpStatus.OK, processed);
+        return response(ProviderWebhookOutcome.HANDLED, processed);
     }
 
     private ProviderWebhookResult completeRefundSucceeded(
@@ -336,7 +335,7 @@ public class StripeProviderWebhookUseCase {
                 "Stripe refund webhook applied to refund " + refundAttempt.refundId()
         );
         recordAudit("PROVIDER_WEBHOOK_PROCESSED", processed);
-        return response(HttpStatus.OK, processed);
+        return response(ProviderWebhookOutcome.HANDLED, processed);
     }
 
     private Optional<PaymentWebhookAttempt> findPayment(
@@ -387,24 +386,24 @@ public class StripeProviderWebhookUseCase {
 
     private ProviderWebhookResult duplicateResponse(ProviderWebhookEventView event) {
         businessMetrics.providerWebhook(PROVIDER_CODE, "DUPLICATE");
-        ProviderWebhookHandlingResponse response = new ProviderWebhookHandlingResponse(
+        ProviderWebhookResponse response = new ProviderWebhookResponse(
                 event.providerEventId(),
                 "DUPLICATE",
                 "Provider webhook event was already received"
         );
-        return new ProviderWebhookResult(HttpStatus.OK.value(), response);
+        return new ProviderWebhookResult(ProviderWebhookOutcome.HANDLED, response);
     }
 
     private ProviderWebhookResult ignored(ProviderWebhookEventView event, String message) {
         ProviderWebhookEventView ignored = webhookPersistence.markIgnored(event.eventId(), message);
         recordAudit("PROVIDER_WEBHOOK_IGNORED", ignored);
-        return response(HttpStatus.OK, ignored);
+        return response(ProviderWebhookOutcome.HANDLED, ignored);
     }
 
     private ProviderWebhookResult rejected(ProviderWebhookEventView event, String message) {
         ProviderWebhookEventView rejected = webhookPersistence.markRejected(event.eventId(), message);
         recordAudit("PROVIDER_WEBHOOK_REJECTED", rejected);
-        return response(HttpStatus.ACCEPTED, rejected);
+        return response(ProviderWebhookOutcome.NEEDS_FOLLOW_UP, rejected);
     }
 
     private ProviderWebhookResult reconciliationRequired(ProviderWebhookEventView event, String message) {
@@ -413,7 +412,7 @@ public class StripeProviderWebhookUseCase {
                 message
         );
         recordAudit("PROVIDER_WEBHOOK_RECONCILIATION_REQUIRED", reconciliationRequired);
-        return response(HttpStatus.ACCEPTED, reconciliationRequired);
+        return response(ProviderWebhookOutcome.NEEDS_FOLLOW_UP, reconciliationRequired);
     }
 
     private ProviderWebhookResult invalidSignatureResponse(String message) {
@@ -426,8 +425,8 @@ public class StripeProviderWebhookUseCase {
         );
         businessMetrics.providerWebhook(PROVIDER_CODE, ProviderWebhookProcessingStatus.REJECTED.name());
         return new ProviderWebhookResult(
-                HttpStatus.FORBIDDEN.value(),
-                new ProviderWebhookHandlingResponse(
+                ProviderWebhookOutcome.NOT_AUTHENTIC,
+                new ProviderWebhookResponse(
                         UNKNOWN_EVENT_ID,
                         ProviderWebhookProcessingStatus.REJECTED.name(),
                         "Invalid Stripe webhook signature"
@@ -435,14 +434,14 @@ public class StripeProviderWebhookUseCase {
         );
     }
 
-    private ProviderWebhookResult response(HttpStatus httpStatus, ProviderWebhookEventView event) {
+    private ProviderWebhookResult response(ProviderWebhookOutcome outcome, ProviderWebhookEventView event) {
         businessMetrics.providerWebhook(PROVIDER_CODE, event.processingStatus().name());
-        ProviderWebhookHandlingResponse response = new ProviderWebhookHandlingResponse(
+        ProviderWebhookResponse response = new ProviderWebhookResponse(
                 event.providerEventId(),
                 event.processingStatus().name(),
                 event.processingMessage()
         );
-        return new ProviderWebhookResult(httpStatus.value(), response);
+        return new ProviderWebhookResult(outcome, response);
     }
 
     private boolean isPaidOrRefunded(PaymentStatus status) {
