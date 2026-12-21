@@ -3,7 +3,6 @@ package com.phu.ecommerceapi.config;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
-import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
@@ -18,14 +17,13 @@ public class OpenApiConfig {
     public OpenAPI ecommerceOpenApi() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("Banking-Grade E-Commerce API")
+                        .title("E-Commerce Payments API")
                         .version("0.0.1")
                         .description("""
                                 Secure commerce and payments API with OAuth2 resource-server security, idempotent
                                 payment/refund workflows, immutable ledger records, tamper-evident audit events,
                                 reconciliation checks, and outbox-backed stock updates.
-                                """)
-                        .license(new License().name("Portfolio project")))
+                                """))
                 .components(new Components().addSecuritySchemes(BEARER_JWT, bearerJwtScheme()))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_JWT));
     }

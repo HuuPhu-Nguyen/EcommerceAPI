@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-The project is a portfolio backend intended to demonstrate banking-grade engineering judgment: secure APIs, transaction correctness, auditability, and production readiness. A microservice design would add deployment and distributed-systems overhead before the core domain is reliable.
+The project is a checkout and payments backend where correctness comes first: secure APIs, transaction correctness, auditability, and production readiness. A microservice design would add deployment and distributed-systems overhead before the core domain is reliable.
 
 ## Decision
 
@@ -23,5 +23,5 @@ Core modules will include identity, customer, catalog, checkout, order, payment,
 
 ## Alternatives Considered
 
-- Microservices: rejected for the portfolio version because it would create operational complexity without improving the first milestone.
-- Flat CRUD package structure: rejected because it hides business rules and does not demonstrate bank-relevant design skill.
+- Microservices: rejected for now because they would create operational complexity without improving the first milestone.
+- Flat CRUD package structure: rejected because it hides business rules.

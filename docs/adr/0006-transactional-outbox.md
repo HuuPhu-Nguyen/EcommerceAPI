@@ -28,4 +28,4 @@ Rows left in `PROCESSING` past the timeout are returned to retry. Delivery is at
 
 - Publish directly from the request thread after commit: rejected because crashes can lose events.
 - Publish before commit: rejected because consumers could observe events for rolled-back data.
-- Introduce Kafka immediately: deferred because the portfolio MVP should stay runnable and focused.
+- Introduce Kafka immediately: deferred because the first version should stay easy to run and focused.

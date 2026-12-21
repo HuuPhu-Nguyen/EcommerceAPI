@@ -11,8 +11,8 @@
     <groupId>com.phu</groupId>
     <artifactId>ecommerce-api</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>Banking-Grade E-Commerce API</name>
-    <description>Spring Boot portfolio backend for secure checkout, idempotent payments, immutable ledger records, tamper-evident audit events, and reconciliation.</description>
+    <name>E-Commerce Payments API</name>
+    <description>Spring Boot backend for secure checkout, idempotent payments, immutable ledger records, tamper-evident audit events, and reconciliation.</description>
     <url>https://github.com/HuuPhu-Nguyen/EcommerceAPI</url>
     <scm>
         <connection>scm:git:https://github.com/HuuPhu-Nguyen/EcommerceAPI.git</connection>

@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-The payment workflow is central to the portfolio, but relying on Stripe during tests and demos would make the project harder to run and review. The important engineering skill is the internal payment design: idempotency, state transitions, audit, ledger posting, and safe provider boundaries.
+The payment workflow is central to the project, but relying on Stripe during tests and demos would make the project harder to run and test. The important engineering work is the internal payment design: idempotency, state transitions, audit, ledger posting, and safe provider boundaries.
 
 ## Decision
 

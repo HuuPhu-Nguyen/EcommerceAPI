@@ -6,7 +6,7 @@ Accepted. The Spring Boot part is superseded by [ADR 0008](0008-spring-boot-4.md
 
 ## Context
 
-The current project targets a newer Java version than many enterprise teams would standardize on. The portfolio should look realistic for a bank engineering environment and should be easy for reviewers to build locally.
+The current project targets a newer Java version than many enterprise teams would standardize on. It should match the platform versions bank engineering teams typically run and be easy to build locally.
 
 ## Decision
 
@@ -23,5 +23,5 @@ Java 21 provides a long-term-support baseline with modern language/runtime featu
 
 ## Alternatives Considered
 
-- Java 24/25: rejected for the portfolio baseline because it is less conservative for bank-style enterprise environments.
+- Java 24/25: rejected as the baseline because it is less conservative for bank-style enterprise environments.
 - Older Java LTS versions: rejected because Java 21 is a stronger modern baseline while still being enterprise-realistic.

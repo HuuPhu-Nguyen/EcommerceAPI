@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-The prototype uses custom JWT handling. For a bank-facing portfolio, authentication and authorization should use standard, well-supported security mechanisms instead of custom token parsing.
+The prototype uses custom JWT handling. For an API that moves money, authentication and authorization should use standard, well-supported security mechanisms instead of custom token parsing.
 
 ## Decision
 

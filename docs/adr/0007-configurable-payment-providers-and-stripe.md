@@ -8,7 +8,7 @@ Accepted
 
 The current payment implementation uses one fake payment provider selected by `PAYMENT_PROVIDER=fake`. Payment and refund use cases inject one `PaymentProvider` directly, payment requests do not include a provider code, checkout does not return allowed payment providers, and payment/refund records do not persist provider identity.
 
-Phase 8 adds configurable provider selection and a Stripe sandbox adapter while preserving the fake provider as the default local and test path. The design must avoid duplicate provider side effects, keep payment idempotency durable, and prevent Stripe SDK types from leaking into domain or application code.
+This work adds configurable provider selection and a Stripe sandbox adapter while preserving the fake provider as the default local and test path. The design must avoid duplicate provider side effects, keep payment idempotency durable, and prevent Stripe SDK types from leaking into domain or application code.
 
 ## Decision
 
@@ -24,9 +24,9 @@ Failed payment attempts may be retried while the order remains payable. Pending 
 
 Refunds use the provider code from the successful payment record. Refund requests do not choose a provider.
 
-Stripe integration uses PaymentIntents, Stripe idempotency keys, webhook signature verification, and provider-scoped webhook lookup. Stripe support is sandbox-only for this portfolio project; live regulated payment operations are not claimed.
+Stripe integration uses PaymentIntents, Stripe idempotency keys, webhook signature verification, and provider-scoped webhook lookup. Stripe support is sandbox-only; live regulated payment operations are not claimed.
 
-The first Stripe adapter supports USD card PaymentIntents only. It uses a portfolio sandbox cap of `999999.99 USD`, represented as `99999999` minor units, until a later task adds a currency minor-unit table and provider-specific amount configuration. The stored provider payment id is the Stripe PaymentIntent id; later Stripe refund work uses that id unless a separate charge-id persistence decision is made and documented.
+The first Stripe adapter supports USD card PaymentIntents only. It uses a sandbox cap of `999999.99 USD`, represented as `99999999` minor units, until a later task adds a currency minor-unit table and provider-specific amount configuration. The stored provider payment id is the Stripe PaymentIntent id; later Stripe refund work uses that id unless a separate charge-id persistence decision is made and documented.
 
 PostgreSQL remains the durable source of truth for payment and refund idempotency through request hashes, stored responses, transactions, and unique constraints. Redis may be used later for rate limiting or short-lived coordination, but not as the durable idempotency source of truth.
 

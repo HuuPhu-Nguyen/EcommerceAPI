@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-Money movement must be auditable and correct. Updating balances directly would be simple, but it would not demonstrate the level of traceability expected in banking-style systems.
+Money movement must be auditable and correct. Updating balances directly would be simple, but it would not give the level of traceability expected in banking-style systems.
 
 ## Decision
 
@@ -30,4 +30,4 @@ Audit events use a single tamper-evident linear hash chain. Writes intentionally
 
 - Mutable account balances only: rejected because it loses historical traceability.
 - Single-entry transaction records: rejected because balanced entries provide a stronger correctness model.
-- External accounting service: rejected for the portfolio MVP because it would hide the core learning value.
+- External accounting service: rejected for the first version because the ledger rules are the core of this system and belong in this codebase.

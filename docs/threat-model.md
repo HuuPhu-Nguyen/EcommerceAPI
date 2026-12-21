@@ -2,7 +2,7 @@
 
 ## Scope
 
-This threat model covers the banking-grade MVP slice:
+This threat model covers:
 
 - Customer profile, cart, checkout, order, payment, refund, audit, ledger, reconciliation, and stock event APIs.
 - Local Keycloak-backed OAuth2 Resource Server authentication.
@@ -10,11 +10,11 @@ This threat model covers the banking-grade MVP slice:
 - Fake and Stripe payment provider adapters, including provider webhook endpoints.
 - Transactional outbox and Server-Sent Events stock updates.
 
-Out of scope for this portfolio version:
+Out of scope for this version:
 
 - Real card processing and PCI storage. The API stores no raw card data.
-- Production platform controls such as network segmentation, WAF rules, SIEM integration, cloud IAM, backup operations, and disaster recovery. These are tracked as required deployment evidence in the [production readiness checklist](production-readiness-checklist.md).
-- Live regulated payment operations. Stripe support is sandbox-oriented for portfolio review.
+- Production platform controls such as network segmentation, WAF rules, SIEM integration, cloud IAM, backup operations, and disaster recovery. These belong to the deployment platform.
+- Live regulated payment operations. Stripe support targets the Stripe sandbox only.
 
 ## Assets
 
@@ -65,14 +65,14 @@ Out of scope for this portfolio version:
 - Local demo credentials are intentionally simple and must not be reused outside local development.
 - When `RATE_LIMIT_BACKEND=gateway`, enforcement depends on external gateway/WAF policy outside the application and must be deployed with trusted proxy configuration. When `RATE_LIMIT_BACKEND=redis`, Redis availability becomes part of the production abuse-control path.
 - Webhook body limits in the app depend on the request content length; production ingress should also enforce body size limits before traffic reaches the JVM.
-- Stripe sandbox support includes signature verification and provider idempotency, but live regulated payment operations would require PCI, operational, and incident-response controls beyond this portfolio scope.
+- Stripe sandbox support includes signature verification and provider idempotency, but live regulated payment operations would require PCI, operational, and incident-response controls beyond this project's scope.
 - An order whose payment is still pending at the provider keeps its stock until that payment is resolved, because cancelling it could leave a customer charged for nothing. A customer who abandons 3-D Secure can therefore still hold stock. Releasing it safely would mean cancelling the payment at the provider first.
 - The in-memory SSE broadcaster has per-client connection caps but remains single-instance only. Multi-instance production deployment should use Redis Pub/Sub, Kafka, or another shared fan-out mechanism behind the existing outbox.
 - Customer profiles are provisioned from authenticated OAuth2 subjects; anonymous local password registration is not exposed, and the API stores no local password hashes.
 - Database append-only guarantees for ledger and audit records and HMAC-sealed audit hashes are demonstrated by migrations/tests, but production hardening should also restrict application database permissions and anchor audit evidence outside the primary database.
-- Token lifetime, refresh-token policy, TLS termination, centralized rate limiting, and abuse monitoring belong in deployment/platform configuration and must be evidenced through the [production readiness checklist](production-readiness-checklist.md).
+- Token lifetime, refresh-token policy, TLS termination, centralized rate limiting, and abuse monitoring belong in deployment/platform configuration.
 
-## Reviewer Checklist
+## Security Review Checklist
 
 - Cross-customer access is denied.
 - Payment idempotency returns stable replay and conflict on mismatched body.
