@@ -1,10 +1,5 @@
 package com.phu.ecommerceapi.reconciliation.infrastructure;
 
-import com.phu.ecommerceapi.ledger.infrastructure.LedgerEntryRepository;
-import com.phu.ecommerceapi.ledger.infrastructure.LedgerTransactionRepository;
-import com.phu.ecommerceapi.payment.infrastructure.PaymentRecordRepository;
-import com.phu.ecommerceapi.payment.infrastructure.ProviderWebhookEventRepository;
-import com.phu.ecommerceapi.payment.infrastructure.RefundRecordRepository;
 import com.phu.ecommerceapi.reconciliation.application.LedgerEntryReconciliationItem;
 import com.phu.ecommerceapi.reconciliation.application.LedgerTransactionReconciliationItem;
 import com.phu.ecommerceapi.reconciliation.application.LedgerTransactionLookupKey;
@@ -27,29 +22,20 @@ import java.util.stream.Collectors;
 @Component
 public class JpaReconciliationReadAdapter implements ReconciliationReadPort {
 
-    private final PaymentRecordRepository paymentRecordRepository;
-    private final RefundRecordRepository refundRecordRepository;
-    private final ProviderWebhookEventRepository providerWebhookEventRepository;
-    private final LedgerTransactionRepository ledgerTransactionRepository;
-    private final LedgerEntryRepository ledgerEntryRepository;
+    private final PaymentReconciliationRepository paymentQueries;
+    private final LedgerReconciliationRepository ledgerQueries;
 
-    public JpaReconciliationReadAdapter(
-            PaymentRecordRepository paymentRecordRepository,
-            RefundRecordRepository refundRecordRepository,
-            ProviderWebhookEventRepository providerWebhookEventRepository,
-            LedgerTransactionRepository ledgerTransactionRepository,
-            LedgerEntryRepository ledgerEntryRepository
+    JpaReconciliationReadAdapter(
+            PaymentReconciliationRepository paymentQueries,
+            LedgerReconciliationRepository ledgerQueries
     ) {
-        this.paymentRecordRepository = paymentRecordRepository;
-        this.refundRecordRepository = refundRecordRepository;
-        this.providerWebhookEventRepository = providerWebhookEventRepository;
-        this.ledgerTransactionRepository = ledgerTransactionRepository;
-        this.ledgerEntryRepository = ledgerEntryRepository;
+        this.paymentQueries = paymentQueries;
+        this.ledgerQueries = ledgerQueries;
     }
 
     @Override
     public List<PaymentReconciliationItem> findPaymentsAfterId(UUID afterIdExclusive, int limit) {
-        return paymentRecordRepository.findPageForReconciliation(afterIdExclusive, page(limit));
+        return paymentQueries.findPaymentPage(afterIdExclusive, page(limit));
     }
 
     @Override
@@ -57,7 +43,7 @@ public class JpaReconciliationReadAdapter implements ReconciliationReadPort {
         if (paymentIds == null || paymentIds.isEmpty()) {
             return List.of();
         }
-        return paymentRecordRepository.findByIdsForReconciliation(paymentIds);
+        return paymentQueries.findPaymentsByIds(paymentIds);
     }
 
     @Override
@@ -65,7 +51,7 @@ public class JpaReconciliationReadAdapter implements ReconciliationReadPort {
         if (paymentIds == null || paymentIds.isEmpty()) {
             return Set.of();
         }
-        return new HashSet<>(paymentRecordRepository.findExistingIdsForReconciliation(paymentIds));
+        return new HashSet<>(paymentQueries.findExistingPaymentIds(paymentIds));
     }
 
     @Override
@@ -78,7 +64,7 @@ public class JpaReconciliationReadAdapter implements ReconciliationReadPort {
         Set<ProviderReconciliationReference> requested = Set.copyOf(providerReferences);
         List<String> providerCodes = values(requested, ProviderReconciliationReference::providerCode);
         List<String> providerPaymentIds = values(requested, ProviderReconciliationReference::providerObjectId);
-        return ledgerSafeSet(paymentRecordRepository.findProviderReferencesForReconciliation(
+        return ledgerSafeSet(paymentQueries.findPaymentProviderReferences(
                 providerCodes,
                 providerPaymentIds
         ), requested);
@@ -86,7 +72,7 @@ public class JpaReconciliationReadAdapter implements ReconciliationReadPort {
 
     @Override
     public List<RefundReconciliationItem> findRefundsAfterId(UUID afterIdExclusive, int limit) {
-        return refundRecordRepository.findPageForReconciliation(afterIdExclusive, page(limit));
+        return paymentQueries.findRefundPage(afterIdExclusive, page(limit));
     }
 
     @Override
@@ -94,7 +80,7 @@ public class JpaReconciliationReadAdapter implements ReconciliationReadPort {
         if (refundIds == null || refundIds.isEmpty()) {
             return List.of();
         }
-        return refundRecordRepository.findByIdsForReconciliation(refundIds);
+        return paymentQueries.findRefundsByIds(refundIds);
     }
 
     @Override
@@ -102,7 +88,7 @@ public class JpaReconciliationReadAdapter implements ReconciliationReadPort {
         if (refundIds == null || refundIds.isEmpty()) {
             return Set.of();
         }
-        return new HashSet<>(refundRecordRepository.findExistingIdsForReconciliation(refundIds));
+        return new HashSet<>(paymentQueries.findExistingRefundIds(refundIds));
     }
 
     @Override
@@ -115,7 +101,7 @@ public class JpaReconciliationReadAdapter implements ReconciliationReadPort {
         Set<ProviderReconciliationReference> requested = Set.copyOf(providerReferences);
         List<String> providerCodes = values(requested, ProviderReconciliationReference::providerCode);
         List<String> providerRefundIds = values(requested, ProviderReconciliationReference::providerObjectId);
-        return ledgerSafeSet(refundRecordRepository.findProviderReferencesForReconciliation(
+        return ledgerSafeSet(paymentQueries.findRefundProviderReferences(
                 providerCodes,
                 providerRefundIds
         ), requested);
@@ -123,12 +109,12 @@ public class JpaReconciliationReadAdapter implements ReconciliationReadPort {
 
     @Override
     public List<ProviderWebhookReconciliationItem> findProviderWebhookEventsAfterId(UUID afterIdExclusive, int limit) {
-        return providerWebhookEventRepository.findPageForReconciliation(afterIdExclusive, page(limit));
+        return paymentQueries.findProviderWebhookEventPage(afterIdExclusive, page(limit));
     }
 
     @Override
     public List<LedgerTransactionReconciliationItem> findLedgerTransactionsAfterId(UUID afterIdExclusive, int limit) {
-        return ledgerTransactionRepository.findPageForReconciliation(afterIdExclusive, page(limit));
+        return ledgerQueries.findTransactionPage(afterIdExclusive, page(limit));
     }
 
     @Override
@@ -139,8 +125,8 @@ public class JpaReconciliationReadAdapter implements ReconciliationReadPort {
             return List.of();
         }
         Set<LedgerTransactionLookupKey> requested = Set.copyOf(references);
-        List<LedgerTransactionReconciliationItem> candidates = ledgerTransactionRepository
-                .findByReferenceCandidatesForReconciliation(
+        List<LedgerTransactionReconciliationItem> candidates = ledgerQueries
+                .findTransactionsByReferenceCandidates(
                         values(requested, LedgerTransactionLookupKey::transactionType),
                         values(requested, LedgerTransactionLookupKey::referenceType),
                         values(requested, LedgerTransactionLookupKey::referenceId)
@@ -159,7 +145,7 @@ public class JpaReconciliationReadAdapter implements ReconciliationReadPort {
         if (transactionIds == null || transactionIds.isEmpty()) {
             return List.of();
         }
-        return ledgerEntryRepository.findForReconciliationByTransactionIds(List.copyOf(transactionIds));
+        return ledgerQueries.findEntriesByTransactionIds(List.copyOf(transactionIds));
     }
 
     private PageRequest page(int limit) {

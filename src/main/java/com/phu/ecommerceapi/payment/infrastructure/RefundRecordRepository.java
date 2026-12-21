@@ -1,7 +1,5 @@
 package com.phu.ecommerceapi.payment.infrastructure;
 
-import com.phu.ecommerceapi.reconciliation.application.ProviderReconciliationReference;
-import com.phu.ecommerceapi.reconciliation.application.RefundReconciliationItem;
 import com.phu.ecommerceapi.payment.application.RefundWebhookAttempt;
 import com.phu.ecommerceapi.payment.application.UnknownProviderOutcome;
 import com.phu.ecommerceapi.payment.domain.RefundStatus;
@@ -12,69 +10,11 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface RefundRecordRepository extends JpaRepository<RefundRecord, UUID> {
-
-    @Query("""
-            select new com.phu.ecommerceapi.reconciliation.application.RefundReconciliationItem(
-                refund.id,
-                payment.id,
-                refund.amount,
-                refund.currency,
-                refund.status,
-                refund.providerCode,
-                refund.providerRefundId
-            )
-            from RefundRecord refund
-            join refund.payment payment
-            where (:afterIdExclusive is null or refund.id > :afterIdExclusive)
-            order by refund.id asc
-            """)
-    List<RefundReconciliationItem> findPageForReconciliation(
-            @Param("afterIdExclusive") UUID afterIdExclusive,
-            Pageable pageable
-    );
-
-    @Query("""
-            select new com.phu.ecommerceapi.reconciliation.application.RefundReconciliationItem(
-                refund.id,
-                payment.id,
-                refund.amount,
-                refund.currency,
-                refund.status,
-                refund.providerCode,
-                refund.providerRefundId
-            )
-            from RefundRecord refund
-            join refund.payment payment
-            where refund.id in :refundIds
-            """)
-    List<RefundReconciliationItem> findByIdsForReconciliation(@Param("refundIds") Collection<UUID> refundIds);
-
-    @Query("""
-            select refund.id
-            from RefundRecord refund
-            where refund.id in :refundIds
-            """)
-    List<UUID> findExistingIdsForReconciliation(@Param("refundIds") Collection<UUID> refundIds);
-
-    @Query("""
-            select new com.phu.ecommerceapi.reconciliation.application.ProviderReconciliationReference(
-                refund.providerCode,
-                refund.providerRefundId
-            )
-            from RefundRecord refund
-            where refund.providerCode in :providerCodes
-              and refund.providerRefundId in :providerRefundIds
-            """)
-    List<ProviderReconciliationReference> findProviderReferencesForReconciliation(
-            @Param("providerCodes") Collection<String> providerCodes,
-            @Param("providerRefundIds") Collection<String> providerRefundIds
-    );
 
     // A refund still pending without a provider id was cut off before we could save the answer.
     @Query("""
