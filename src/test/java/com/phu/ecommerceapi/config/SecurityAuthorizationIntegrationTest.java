@@ -102,6 +102,15 @@ class SecurityAuthorizationIntegrationTest {
 
         mockMvc.perform(get("/products/{productId}/stock/stream", 1L))
                 .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/orders"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/orders/{orderId}", "00000000-0000-0000-0000-000000000001"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/payments/{paymentId}", "00000000-0000-0000-0000-000000000001"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -142,6 +151,22 @@ class SecurityAuthorizationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(paymentJson("00000000-0000-0000-0000-000000000001"))
                         .with(jwtWith("payment-subject", scope("payment:create"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/orders")
+                        .with(jwtWith("order-subject", role("CUSTOMER"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/orders")
+                        .with(jwtWith("order-subject", scope("order:read"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/payments/{paymentId}", "00000000-0000-0000-0000-000000000001")
+                        .with(jwtWith("payment-subject", role("CUSTOMER"), scope("payment:create"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/payments/{paymentId}", "00000000-0000-0000-0000-000000000001")
+                        .with(jwtWith("payment-subject", scope("payment:read"))))
                 .andExpect(status().isForbidden());
     }
 

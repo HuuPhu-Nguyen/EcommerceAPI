@@ -42,6 +42,11 @@ class OpenApiDocumentationTest {
                 .andExpect(jsonPath("$.paths['/audit/events/verification'].get.responses['200']").exists())
                 .andExpect(jsonPath("$.paths['/reconciliation/report'].get.responses['200']").exists())
                 .andExpect(jsonPath("$.paths['/reconciliation/runs'].post.responses['200']").exists())
+                .andExpect(jsonPath("$.paths['/orders'].get.responses['200']").exists())
+                .andExpect(jsonPath("$.paths['/orders/{orderId}'].get.responses['404']").exists())
+                .andExpect(jsonPath("$.paths['/orders/{orderId}'].get.parameters[?(@.name == 'currentUser')]")
+                        .doesNotExist())
+                .andExpect(jsonPath("$.paths['/payments/{paymentId}'].get.responses['403']").exists())
                 .andExpect(jsonPath("$.paths['/products/{productId}/stock/stream'].get.responses['200'].content['text/event-stream']").exists());
     }
 }

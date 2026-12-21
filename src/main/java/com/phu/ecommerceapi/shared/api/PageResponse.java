@@ -1,4 +1,4 @@
-package com.phu.ecommerceapi.catalog.application;
+package com.phu.ecommerceapi.shared.api;
 
 import java.util.List;
 

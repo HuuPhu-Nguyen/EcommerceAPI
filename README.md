@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/HuuPhu-Nguyen/EcommerceAPI/actions/workflows/ci.yml/badge.svg)](https://github.com/HuuPhu-Nguyen/EcommerceAPI/actions/workflows/ci.yml)
 
-A checkout and payments API built with Java 21, Spring Boot 4 and PostgreSQL. Customers sign in through Keycloak, fill a cart, check out, and pay through a fake provider or Stripe's sandbox. Payments and refunds are idempotent, each successful one posts balanced entries to an append-only ledger, sensitive actions write a tamper-evident audit event, and a reconciliation job checks that it all adds up.
+A checkout and payments API built with Java 21, Spring Boot 4 and PostgreSQL. Customers sign in through Keycloak, fill a cart, check out, pay through a fake provider or Stripe's sandbox, and look up their orders and payments. Payments and refunds are idempotent, each successful one posts balanced entries to an append-only ledger, sensitive actions write a tamper-evident audit event, and a reconciliation job checks that it all adds up.
 
 The project uses an e-commerce checkout to work through the problems that matter when software moves money: preventing duplicate charges, preserving money-movement history, enforcing object-level authorization, detecting audit tampering, and proving transaction behavior with tests.
 
@@ -89,7 +89,7 @@ The local profile uses the fake payment provider and loads demo data: a customer
 | `admin@example.com` | `admin-password` | Product administration, reconciliation runs |
 | `auditor@example.com` | `auditor-password` | Audit, ledger and reconciliation reads |
 
-The [demo walkthrough](docs/demo.md) covers a purchase, a replayed payment, a refund, and the audit and reconciliation checks, plus an optional Stripe sandbox run. The [Keycloak guide](docs/local-keycloak.md) shows how to get tokens.
+The [demo walkthrough](docs/demo.md) covers a purchase, a replayed payment, a refund, the order and payment lookups, and the audit and reconciliation checks, plus an optional Stripe sandbox run. The [Keycloak guide](docs/local-keycloak.md) shows how to get tokens.
 
 ## Tests
 

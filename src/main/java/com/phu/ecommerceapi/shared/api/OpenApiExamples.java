@@ -30,6 +30,24 @@ public final class OpenApiExamples {
             }
             """;
 
+    public static final String ORDER_PAGE_RESPONSE = """
+            {
+              "content": [
+                {
+                  "orderId": "7b3c4aa9-5658-48df-a0a9-fc6f8e9e6f8b",
+                  "status": "PAID",
+                  "total": 149.98,
+                  "currency": "USD",
+                  "createdAt": "2026-07-07T15:30:00Z"
+                }
+              ],
+              "page": 0,
+              "size": 20,
+              "totalElements": 1,
+              "totalPages": 1
+            }
+            """;
+
     public static final String CHECKOUT_RESPONSE = """
             {
               "orderId": "7b3c4aa9-5658-48df-a0a9-fc6f8e9e6f8b",
@@ -247,6 +265,18 @@ public final class OpenApiExamples {
               "detail": "Access is denied",
               "code": "FORBIDDEN",
               "path": "/audit/events",
+              "requestId": "req-7e2c1f"
+            }
+            """;
+
+    public static final String NOT_FOUND_PROBLEM = """
+            {
+              "type": "urn:problem:not-found",
+              "title": "Not found",
+              "status": 404,
+              "detail": "Order not found",
+              "code": "NOT_FOUND",
+              "path": "/orders/7b3c4aa9-5658-48df-a0a9-fc6f8e9e6f8b",
               "requestId": "req-7e2c1f"
             }
             """;

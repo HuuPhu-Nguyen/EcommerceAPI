@@ -79,7 +79,7 @@ Authentication uses standard Spring Security OAuth2 Resource Server JWT validati
 
 Important authorities:
 
-- `ROLE_CUSTOMER` plus scopes such as `cart:write`, `checkout:write`, `payment:create`, and `payment:refund`.
+- `ROLE_CUSTOMER` plus scopes such as `cart:write`, `checkout:write`, `payment:create`, and `payment:refund`, and `order:read` or `payment:read` to look up the customer's own orders and payments.
 - `ROLE_ADMIN` plus `product:write` for product management.
 - `ROLE_AUDITOR` or `ROLE_ADMIN` plus `audit:read` for audit and reconciliation.
 - `ROLE_AUDITOR` or `ROLE_ADMIN` plus `ledger:read` for ledger reads.

@@ -1,6 +1,6 @@
 # Demo Walkthrough
 
-This walkthrough runs a purchase, a replayed payment, a refund, and the audit and reconciliation checks against a local instance. Start the stack as described in [Running Locally](../README.md#running-locally). The script uses fixed idempotency keys, so reset to a clean database before each run:
+This walkthrough runs a purchase, a replayed payment, a refund, the order and payment lookups, and the audit and reconciliation checks against a local instance. Start the stack as described in [Running Locally](../README.md#running-locally). The script uses fixed idempotency keys, so reset to a clean database before each run:
 
 ```powershell
 docker compose down -v
@@ -108,6 +108,9 @@ $refund = Invoke-RestMethod `
     -ContentType "application/json" `
     -Body (@{ reason = "customer_request" } | ConvertTo-Json)
 
+$orderView = Invoke-RestMethod -Method Get -Uri "$base/orders/$($order.orderId)" -Headers $customerHeaders
+$paymentView = Invoke-RestMethod -Method Get -Uri "$base/payments/$($payment.paymentId)" -Headers $customerHeaders
+
 $ledger = Invoke-RestMethod -Method Get -Uri "$base/ledger/transactions?limit=10" -Headers $auditorHeaders
 $audit = Invoke-RestMethod -Method Get -Uri "$base/audit/events?limit=10" -Headers $auditorHeaders
 $auditVerification = Invoke-RestMethod -Method Get -Uri "$base/audit/events/verification" -Headers $auditorHeaders
@@ -116,6 +119,8 @@ $reconciliation = Invoke-RestMethod -Method Post -Uri "$base/reconciliation/runs
 $payment
 $paymentReplay
 $refund
+$orderView
+$paymentView
 $ledger
 $auditVerification
 $reconciliation
@@ -125,6 +130,7 @@ What to look for:
 
 - `$payment.paymentId` and `$paymentReplay.paymentId` match, proving idempotent replay.
 - `$payment.provider` and `$refund.provider` are `fake`, proving provider identity is carried in responses.
+- `$orderView.status` and `$paymentView.status` are both `REFUNDED`, read back through the order and payment lookups.
 - `$ledger` includes payment capture and refund ledger transactions.
 - `$auditVerification.verified` is `True`.
 - `$reconciliation.healthy` is `True`.

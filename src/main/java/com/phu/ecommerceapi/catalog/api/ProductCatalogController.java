@@ -1,6 +1,6 @@
 package com.phu.ecommerceapi.catalog.api;
 
-import com.phu.ecommerceapi.catalog.application.PageResponse;
+import com.phu.ecommerceapi.shared.api.PageResponse;
 import com.phu.ecommerceapi.catalog.application.ProductCatalogItem;
 import com.phu.ecommerceapi.catalog.application.ProductCatalogService;
 import com.phu.ecommerceapi.identity.application.SecurityExpressions;

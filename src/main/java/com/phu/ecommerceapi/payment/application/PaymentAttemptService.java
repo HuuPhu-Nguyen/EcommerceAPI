@@ -81,26 +81,26 @@ public class PaymentAttemptService {
         } else if (providerResult.status() == PaymentProviderStatus.PENDING) {
             update = paymentAttempts.markPending(paymentId, providerResult);
             if (!update.transitioned()) {
-                return toResponse(update.attempt());
+                return PaymentAttemptResponse.from(update.attempt());
             }
             recordAudit(actor, "PAYMENT_PENDING", update.attempt());
         } else {
             update = paymentAttempts.markFailed(paymentId, providerResult);
             if (!update.transitioned()) {
-                return toResponse(update.attempt());
+                return PaymentAttemptResponse.from(update.attempt());
             }
             recordAudit(actor, "PAYMENT_FAILED", update.attempt());
         }
 
         businessMetrics.paymentOutcome(update.attempt().providerCode(), update.attempt().status().name());
-        return toResponse(update.attempt());
+        return PaymentAttemptResponse.from(update.attempt());
     }
 
     @Transactional
     public PaymentAttemptResponse finalizeProviderSucceededPayment(UUID paymentId, CurrentUser actor) {
         PaymentAttemptUpdate update = paymentAttempts.finalizeProviderSucceededPayment(paymentId);
         if (!update.transitioned()) {
-            return toResponse(update.attempt());
+            return PaymentAttemptResponse.from(update.attempt());
         }
         PaymentAttemptView payment = update.attempt();
         ledgerPostingPort.postPaymentSucceeded(new PaymentLedgerPostingCommand(
@@ -113,7 +113,7 @@ public class PaymentAttemptService {
         ));
         recordAudit(actor, "PAYMENT_SUCCEEDED", payment);
         businessMetrics.paymentOutcome(payment.providerCode(), payment.status().name());
-        return toResponse(payment);
+        return PaymentAttemptResponse.from(payment);
     }
 
     @Transactional
@@ -123,13 +123,13 @@ public class PaymentAttemptService {
             recordAudit(actor, "PAYMENT_PROVIDER_TIMEOUT", update.attempt());
         }
         businessMetrics.paymentOutcome(update.attempt().providerCode(), update.attempt().status().name());
-        return toResponse(update.attempt());
+        return PaymentAttemptResponse.from(update.attempt());
     }
 
     @Transactional(readOnly = true)
     public Optional<PaymentAttemptResponse> findAttemptResponse(UUID paymentId) {
         return paymentAttempts.findAttempt(paymentId)
-                .map(this::toResponse);
+                .map(PaymentAttemptResponse::from);
     }
 
     private boolean isSuccessful(PaymentProviderResult providerResult) {
@@ -151,20 +151,5 @@ public class PaymentAttemptService {
                         payment.currency()
                 )
         ));
-    }
-
-    private PaymentAttemptResponse toResponse(PaymentAttemptView payment) {
-        return new PaymentAttemptResponse(
-                payment.paymentId(),
-                payment.orderId(),
-                payment.providerCode(),
-                payment.status().name(),
-                payment.providerStatus(),
-                payment.providerPaymentId(),
-                payment.failureCode(),
-                payment.providerMessage(),
-                payment.amount(),
-                payment.currency()
-        );
     }
 }

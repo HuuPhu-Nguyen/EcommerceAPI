@@ -79,6 +79,8 @@ The realm import also includes local API scopes used by method security:
 - `cart:read`
 - `cart:write`
 - `checkout:write`
+- `order:read`
+- `payment:read`
 - `payment:create`
 - `payment:refund`
 - `stock:stream`

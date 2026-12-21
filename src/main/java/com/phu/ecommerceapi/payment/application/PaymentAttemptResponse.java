@@ -15,4 +15,19 @@ public record PaymentAttemptResponse(
         BigDecimal amount,
         String currency
 ) {
+
+    public static PaymentAttemptResponse from(PaymentAttemptView payment) {
+        return new PaymentAttemptResponse(
+                payment.paymentId(),
+                payment.orderId(),
+                payment.providerCode(),
+                payment.status().name(),
+                payment.providerStatus(),
+                payment.providerPaymentId(),
+                payment.failureCode(),
+                payment.providerMessage(),
+                payment.amount(),
+                payment.currency()
+        );
+    }
 }

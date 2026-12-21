@@ -213,6 +213,7 @@ class ArchitectureTest {
                         "..cart.application..",
                         "..checkout.application..",
                         "..customer.application..",
+                        "..order.application..",
                         "..payment.application.."
                 )
                 .should(notCallCurrentUserUsernameOrEmail())

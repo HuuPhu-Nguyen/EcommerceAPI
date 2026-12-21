@@ -79,6 +79,8 @@
         "checkout:write",
         "payment:create",
         "payment:refund",
+        "order:read",
+        "payment:read",
         "stock:stream",
         "audit:read",
         "ledger:read",
@@ -184,6 +186,22 @@
     },
     {
       "name": "payment:refund",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "order:read",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "payment:read",
       "protocol": "openid-connect",
       "attributes": {
         "include.in.token.scope": "true",
