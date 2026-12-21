@@ -9,7 +9,7 @@ The project uses an e-commerce checkout to work through the problems that matter
 ## How Payments Stay Correct
 
 - **Idempotent requests.** Payments and refunds require an `Idempotency-Key`, scoped to the customer and operation and stored in PostgreSQL with a hash of the request body. A retry with the same key and body gets the original response and never a second charge. The same key with a different body gets `409 Conflict`.
-- **Unclear provider answers are not failures.** Only a clear rejection from the provider counts as a failure. After a timeout, a server error or an unreadable answer, the outcome is unknown, and no second charge is allowed until a webhook or reconciliation finds out what happened.
+- **Unclear provider answers are not failures.** Only a clear rejection from the provider counts as a failure. After a timeout, a server error or an unreadable answer, the outcome is unknown, and no second charge is allowed until a webhook or reconciliation finds out what happened. Refunds follow the same rule: one that definitely failed can be retried with a new key, but not while another refund for the payment is pending, unknown or done.
 - **Provider success survives local failures.** A provider success is saved before the ledger and audit writes. If those fail, recovery completes them without calling the provider again.
 - **Append-only ledger.** Captures and refunds post balanced entries, and corrections are reversals. Database triggers reject updates and deletes.
 - **Tamper-evident audit log.** Each event stores the previous event's hash and an HMAC signature. `GET /audit/events/verification` reports the first broken event.

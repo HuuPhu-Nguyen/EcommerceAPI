@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -44,6 +45,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +58,7 @@ import java.util.concurrent.TimeUnit;
 
 import static com.phu.ecommerceapi.audit.AuditEventTestCleaner.clearAuditEvents;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -407,6 +410,133 @@ class RefundFlowTest {
         assertThat(refundLedgerTransactions()).hasSize(1);
         assertThat(auditActions().stream().filter("REFUND_SUCCEEDED"::equals)).hasSize(1);
         assertStock(10, 0);
+    }
+
+    @Test
+    void declinedRefundCanBeRetriedWithANewIdempotencyKey() throws Exception {
+        String username = "refund-retry@example.com";
+        PaymentFixture fixture = successfulPayment(username);
+        String declinedRequest = refundJson("fake_provider_declined");
+
+        createRefund(username, fixture.paymentId(), "refund-retry-key-1", declinedRequest)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FAILED"));
+        createRefund(username, fixture.paymentId(), "refund-retry-key-1", declinedRequest)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FAILED"));
+        assertThat(refundStatuses(fixture.paymentId())).containsExactly(RefundStatus.FAILED);
+        assertStock(8, 2);
+
+        createRefund(username, fixture.paymentId(), "refund-retry-key-2", refundJson("customer requested"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"));
+
+        assertThat(refundStatuses(fixture.paymentId())).containsExactly(RefundStatus.FAILED, RefundStatus.SUCCEEDED);
+        assertThat(paymentRepository.findById(fixture.paymentId()).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(orderRepository.findById(fixture.orderId()).orElseThrow().getStatus())
+                .isEqualTo(OrderStatus.REFUNDED);
+        assertThat(refundLedgerTransactions()).hasSize(1);
+        assertThat(auditActions().stream().filter("REFUND_SUCCEEDED"::equals)).hasSize(1);
+        assertStock(10, 0);
+    }
+
+    @Test
+    void succeededRefundCannotBeRepeatedWithANewIdempotencyKey() throws Exception {
+        String username = "refund-twice@example.com";
+        PaymentFixture fixture = successfulPayment(username);
+
+        createRefund(username, fixture.paymentId(), "refund-twice-key-1", refundJson("customer requested"))
+                .andExpect(status().isOk());
+        createRefund(username, fixture.paymentId(), "refund-twice-key-2", refundJson("customer requested"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Payment is not refundable"));
+
+        assertThat(refundRepository.findAll()).hasSize(1);
+        assertThat(refundLedgerTransactions()).hasSize(1);
+    }
+
+    @Test
+    void concurrentRetriesAfterADeclinedRefundAllowOnlyOneSuccess() throws Exception {
+        String username = "refund-retry-race@example.com";
+        PaymentFixture fixture = successfulPayment(username);
+        createRefund(username, fixture.paymentId(), "refund-retry-race-key-0", refundJson("fake_provider_declined"))
+                .andExpect(jsonPath("$.status").value("FAILED"));
+        String retryRequest = refundJson("customer requested");
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<Integer> first = executor.submit(() -> refundStatusWhenReleased(
+                    username, fixture.paymentId(), "refund-retry-race-key-1", retryRequest, ready, start
+            ));
+            Future<Integer> second = executor.submit(() -> refundStatusWhenReleased(
+                    username, fixture.paymentId(), "refund-retry-race-key-2", retryRequest, ready, start
+            ));
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(200, 409);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(refundStatuses(fixture.paymentId())).containsExactly(RefundStatus.FAILED, RefundStatus.SUCCEEDED);
+        assertThat(refundLedgerTransactions()).hasSize(1);
+        assertStock(10, 0);
+    }
+
+    @Test
+    void databaseAllowsManyFailedRefundsButOnlyOneThatHasNotFailed() throws Exception {
+        PaymentFixture fixture = successfulPayment("refund-index@example.com");
+
+        insertRefund(fixture.paymentId(), "FAILED");
+        insertRefund(fixture.paymentId(), "FAILED");
+        insertRefund(fixture.paymentId(), "PENDING");
+
+        assertThatThrownBy(() -> insertRefund(fixture.paymentId(), "PROVIDER_TIMEOUT"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(refundStatuses(fixture.paymentId()))
+                .containsExactlyInAnyOrder(RefundStatus.FAILED, RefundStatus.FAILED, RefundStatus.PENDING);
+    }
+
+    private List<RefundStatus> refundStatuses(UUID paymentId) {
+        return jdbcTemplate.queryForList(
+                        "SELECT status FROM refund_record WHERE payment_id = ? ORDER BY created_at",
+                        String.class,
+                        paymentId
+                )
+                .stream()
+                .map(RefundStatus::valueOf)
+                .toList();
+    }
+
+    private void insertRefund(UUID paymentId, String status) {
+        boolean pending = "PENDING".equals(status);
+        jdbcTemplate.update(
+                """
+                        INSERT INTO refund_record (
+                            id, payment_id, order_id, customer_id, amount, currency, status, failure_code,
+                            idempotency_key, provider_code, provider_idempotency_key, created_at, completed_at
+                        )
+                        SELECT CAST(? AS uuid), payment.id, payment.order_id, payment.customer_id,
+                               payment.amount, payment.currency, CAST(? AS varchar), CAST(? AS varchar),
+                               CAST(? AS varchar), payment.provider_code, CAST(? AS varchar),
+                               now(), CAST(? AS timestamptz)
+                        FROM payment_record payment
+                        WHERE payment.id = ?
+                        """,
+                UUID.randomUUID(),
+                status,
+                pending ? null : "test_failure",
+                "refund-index-" + UUID.randomUUID(),
+                "refund-index-provider-" + UUID.randomUUID(),
+                pending ? null : OffsetDateTime.now(),
+                paymentId
+        );
     }
 
     private void assertStock(int availableQuantity, int reservedQuantity) {

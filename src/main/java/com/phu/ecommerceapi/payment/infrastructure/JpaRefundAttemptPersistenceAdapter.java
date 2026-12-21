@@ -187,7 +187,8 @@ public class JpaRefundAttemptPersistenceAdapter implements RefundAttemptPersiste
         if (payment.getAmount() == null || payment.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ConflictException("Refund amount must be positive");
         }
-        if (refundRepository.existsByPaymentId(payment.getId())) {
+        // A failed refund moved no money, so it does not block a retry; any other refund does.
+        if (refundRepository.existsByPaymentIdAndStatusNot(payment.getId(), RefundStatus.FAILED)) {
             throw new ConflictException("Payment already has a refund");
         }
     }

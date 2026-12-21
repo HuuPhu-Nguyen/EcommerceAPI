@@ -76,7 +76,7 @@ Out of scope for this version:
 
 - Cross-customer access is denied.
 - Payment idempotency returns stable replay and conflict on mismatched body.
-- Refund idempotency prevents duplicate refunds.
+- Refund idempotency prevents duplicate refunds, and a failed refund can be retried only when no other refund for the payment is pending, unknown or succeeded.
 - Webhook duplicate delivery is safe.
 - Ledger entries balance and cannot be modified.
 - Audit hash verification detects tampering.

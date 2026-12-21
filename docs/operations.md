@@ -46,6 +46,7 @@ Payment creation and refund endpoints require an `Idempotency-Key` header. The k
 - If ledger posting or audit recording fails after provider success, recovery retries local completion without calling the provider again.
 - Only a clear rejection by the provider counts as a failure. After a timeout, a server error, or an unreadable answer the outcome is unknown, and no second charge is allowed until a webhook or reconciliation finds out what happened. If the provider has no record of the attempt after 15 minutes, it is failed and the order can be paid again.
 - Ledger records are append-only; corrections use reversal transactions.
+- A refund that definitely failed can be retried with a new `Idempotency-Key`; reusing the old key replays the failure. While another refund for the payment is pending, has an unknown outcome, or succeeded, a new refund returns `409 Conflict`. The database allows any number of failed refunds per payment but only one that has not failed.
 
 Race-safety cases covered by tests:
 
@@ -56,6 +57,7 @@ Race-safety cases covered by tests:
 - Durable provider success is recovered locally after ledger/audit interruption without another provider side-effect call.
 - Stripe webhook duplicate, concurrent, and out-of-order delivery does not duplicate ledger entries or corrupt order state.
 - Stripe refund duplicate, concurrent, timeout, and webhook replay cases do not duplicate provider refunds or reversing ledger entries.
+- Concurrent retries after a declined refund refund the payment once.
 - Stuck Stripe `IN_PROGRESS` idempotency records are recovered to a stable response or flagged for manual review without a new provider side-effect call.
 
 ## Audit And Reconciliation

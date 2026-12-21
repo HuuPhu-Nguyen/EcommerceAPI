@@ -364,6 +364,32 @@ class StripeUnclearOutcomeTest {
         assertThat(statusOf(order)).isEqualTo(OrderStatus.PAID);
     }
 
+    @Test
+    void refundStripeNeverReceivedCanBeRetriedOnceItHasFailed() {
+        PlacedOrder order = placeOrder();
+        pay(order, "paid");
+        stripe.loseNextRequest();
+        refund(order, "lost-refund");
+        jdbcTemplate.update("UPDATE refund_record SET created_at = created_at - interval '16 minutes'");
+        reconciliationService.runReport();
+
+        assertThat(refund(order, "retried-refund").httpStatus()).isEqualTo(200);
+
+        assertThat(stripe.refunds()).hasSize(1);
+        assertThat(refundStatusesOf(order)).containsExactly("FAILED", "SUCCEEDED");
+        assertThat(statusOf(order)).isEqualTo(OrderStatus.REFUNDED);
+        assertThat(ledgerTransactionRepository.count()).isEqualTo(2);
+        assertThat(reconciliationService.runReport().healthy()).isTrue();
+    }
+
+    private List<String> refundStatusesOf(PlacedOrder order) {
+        return jdbcTemplate.queryForList(
+                "SELECT status FROM refund_record WHERE payment_id = ? ORDER BY created_at",
+                String.class,
+                paymentOf(order).getId()
+        );
+    }
+
     private void assertPaidExactlyOnce(PlacedOrder order) {
         assertThat(stripe.charges()).hasSize(1);
         assertThat(statusOf(order)).isEqualTo(OrderStatus.PAID);

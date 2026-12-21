@@ -20,6 +20,8 @@ The local profile uses the fake payment provider. It is deterministic and needs 
 | Refund reason `fake_provider_declined` | Declined refund |
 | Refund reason `fake_provider_timeout` | Provider timeout |
 
+A declined refund can be retried: send the refund again with a new `Idempotency-Key`.
+
 ## Walkthrough
 
 Run this in PowerShell once the API is up. Any HTTP client can make the same calls.

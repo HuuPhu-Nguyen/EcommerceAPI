@@ -4,6 +4,7 @@ import com.phu.ecommerceapi.reconciliation.application.ProviderReconciliationRef
 import com.phu.ecommerceapi.reconciliation.application.RefundReconciliationItem;
 import com.phu.ecommerceapi.payment.application.RefundWebhookAttempt;
 import com.phu.ecommerceapi.payment.application.UnknownProviderOutcome;
+import com.phu.ecommerceapi.payment.domain.RefundStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -94,7 +95,7 @@ public interface RefundRecordRepository extends JpaRepository<RefundRecord, UUID
             """)
     List<UnknownProviderOutcome> findUnknownOutcomes(Pageable pageable);
 
-    boolean existsByPaymentId(UUID paymentId);
+    boolean existsByPaymentIdAndStatusNot(UUID paymentId, RefundStatus status);
 
     Optional<RefundRecord> findByPaymentId(UUID paymentId);
 
