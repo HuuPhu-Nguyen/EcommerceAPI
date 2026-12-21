@@ -52,7 +52,7 @@ flowchart LR
     Outbox --> SSE[SSE stock stream]
 ```
 
-The code is a modular monolith under `com.phu.ecommerceapi`. Modules follow an `api` / `application` / `domain` / `infrastructure` layout, and ArchUnit tests enforce the layering.
+The code is a modular monolith under `com.phu.ecommerceapi`. Modules follow an `api` / `application` / `domain` / `infrastructure` layout, and ArchUnit tests enforce the layering. Business rules, such as when a payment or refund may start, live in `domain` classes with plain unit tests; the database adapters only load, lock and save ([ADR 0009](docs/adr/0009-business-rules-and-interfaces.md)).
 
 - `identity`: current-user resolution, role and scope expressions, OAuth2 integration.
 - `customer`: customer profiles and ownership mapping.
