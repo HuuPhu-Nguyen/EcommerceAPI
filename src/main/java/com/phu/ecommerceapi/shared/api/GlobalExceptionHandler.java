@@ -16,14 +16,21 @@ import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.net.URI;
@@ -90,6 +97,51 @@ public class GlobalExceptionHandler {
                 exception.getMessage(),
                 request
         );
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ProblemDetail> handleUnreadableBody(
+            HttpMessageNotReadableException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, "Request body is invalid", request);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ProblemDetail> handleArgumentTypeMismatch(
+            MethodArgumentTypeMismatchException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                ApiErrorCode.VALIDATION_FAILED,
+                "Invalid value for '" + exception.getName() + "'",
+                request
+        );
+    }
+
+    @ExceptionHandler({
+            HttpRequestMethodNotSupportedException.class,
+            HttpMediaTypeNotSupportedException.class,
+            HttpMediaTypeNotAcceptableException.class,
+            ServletRequestBindingException.class
+    })
+    public ResponseEntity<ProblemDetail> handleRequestMismatch(Exception exception, HttpServletRequest request) {
+        // Each of these Spring MVC exceptions is an ErrorResponse that carries its status and headers, such as Allow.
+        ErrorResponse errorResponse = (ErrorResponse) exception;
+        HttpStatus status = HttpStatus.valueOf(errorResponse.getStatusCode().value());
+        if (status.is5xxServerError()) {
+            return handleUnexpected(exception, request);
+        }
+        ApiErrorCode code = switch (status) {
+            case METHOD_NOT_ALLOWED -> ApiErrorCode.METHOD_NOT_ALLOWED;
+            case NOT_ACCEPTABLE -> ApiErrorCode.NOT_ACCEPTABLE;
+            case UNSUPPORTED_MEDIA_TYPE -> ApiErrorCode.UNSUPPORTED_MEDIA_TYPE;
+            default -> ApiErrorCode.VALIDATION_FAILED;
+        };
+        return ResponseEntity.status(status)
+                .headers(errorResponse.getHeaders())
+                .body(buildProblem(status, code, errorResponse.getBody().getDetail(), request));
     }
 
     @ExceptionHandler(AuthenticationException.class)
@@ -167,6 +219,15 @@ public class GlobalExceptionHandler {
             String detail,
             HttpServletRequest request
     ) {
+        return ResponseEntity.status(status).body(buildProblem(status, code, detail, request));
+    }
+
+    private ProblemDetail buildProblem(
+            HttpStatus status,
+            ApiErrorCode code,
+            String detail,
+            HttpServletRequest request
+    ) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         // Spring Framework 6 filled in the instance from the request path; Spring Framework 7 leaves it empty.
         problem.setInstance(URI.create(request.getRequestURI()));
@@ -175,8 +236,7 @@ public class GlobalExceptionHandler {
         problem.setProperty("code", code.name());
         problem.setProperty("path", request.getRequestURI());
         problem.setProperty("requestId", requestId(request));
-
-        return ResponseEntity.status(status).body(problem);
+        return problem;
     }
 
     private void logDatabaseException(String category, Exception exception, HttpServletRequest request) {
