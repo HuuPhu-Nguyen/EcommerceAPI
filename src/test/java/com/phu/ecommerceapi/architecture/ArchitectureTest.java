@@ -27,6 +27,7 @@ import java.util.stream.Stream;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ArchitectureTest {
@@ -217,6 +218,17 @@ class ArchitectureTest {
                         "..payment.application.."
                 )
                 .should(notCallCurrentUserUsernameOrEmail())
+                .check(CLASSES);
+    }
+
+    // A module may use another, but never through a loop back to itself, so each module can be read, tested and
+    // changed with only the modules below it.
+    @Test
+    void modulesMustNotDependOnEachOtherInALoop() {
+        slices()
+                .matching("com.phu.ecommerceapi.(*)..")
+                .should()
+                .beFreeOfCycles()
                 .check(CLASSES);
     }
 
