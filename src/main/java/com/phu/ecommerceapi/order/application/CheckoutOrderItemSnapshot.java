@@ -1,4 +1,4 @@
-package com.phu.ecommerceapi.checkout.application;
+package com.phu.ecommerceapi.order.application;
 
 import java.math.BigDecimal;
 import java.util.Objects;

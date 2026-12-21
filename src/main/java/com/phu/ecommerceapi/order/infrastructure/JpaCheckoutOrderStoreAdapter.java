@@ -4,9 +4,9 @@ import com.phu.ecommerceapi.customer.infrastructure.UserModel;
 import com.phu.ecommerceapi.cart.application.CartCheckoutStatusPort;
 import com.phu.ecommerceapi.cart.application.CartItemSnapshot;
 import com.phu.ecommerceapi.cart.application.CartSnapshot;
-import com.phu.ecommerceapi.checkout.application.CheckoutOrderItemSnapshot;
-import com.phu.ecommerceapi.checkout.application.CheckoutOrderSnapshot;
-import com.phu.ecommerceapi.checkout.application.CheckoutOrderStorePort;
+import com.phu.ecommerceapi.order.application.CheckoutOrderItemSnapshot;
+import com.phu.ecommerceapi.order.application.CheckoutOrderSnapshot;
+import com.phu.ecommerceapi.order.application.CheckoutOrderStorePort;
 import org.springframework.stereotype.Component;
 
 @Component
