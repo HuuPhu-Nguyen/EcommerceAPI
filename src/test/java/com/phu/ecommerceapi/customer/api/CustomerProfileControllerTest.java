@@ -2,7 +2,7 @@ package com.phu.ecommerceapi.customer.api;
 
 import com.phu.ecommerceapi.config.SecurityConfig;
 import com.phu.ecommerceapi.customer.application.CustomerProfile;
-import com.phu.ecommerceapi.customer.application.CustomerProfilePage;
+import com.phu.ecommerceapi.customer.application.CustomerProfilePageResponse;
 import com.phu.ecommerceapi.customer.application.CustomerProfileService;
 import com.phu.ecommerceapi.identity.application.CurrentUserProvider;
 import org.junit.jupiter.api.Test;
@@ -44,7 +44,7 @@ class CustomerProfileControllerTest {
 
     @Test
     void adminProfileListingReturnsPagedResponse() throws Exception {
-        CustomerProfilePage page = new CustomerProfilePage(
+        CustomerProfilePageResponse page = new CustomerProfilePageResponse(
                 List.of(new CustomerProfile(
                         1L,
                         "identity-subject-1",
@@ -73,7 +73,7 @@ class CustomerProfileControllerTest {
 
     @Test
     void adminProfileListingUsesRequestedPageAndSize() throws Exception {
-        CustomerProfilePage page = new CustomerProfilePage(List.of(), 1, 2, 3, 2);
+        CustomerProfilePageResponse page = new CustomerProfilePageResponse(List.of(), 1, 2, 3, 2);
         when(customerProfileService.getProfiles(1, 2)).thenReturn(page);
 
         mockMvc.perform(get("/admin/customer-profiles")

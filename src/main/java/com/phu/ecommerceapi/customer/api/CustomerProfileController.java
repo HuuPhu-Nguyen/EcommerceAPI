@@ -1,6 +1,7 @@
 package com.phu.ecommerceapi.customer.api;
 
 import com.phu.ecommerceapi.customer.application.CustomerProfile;
+import com.phu.ecommerceapi.customer.application.CustomerProfilePageResponse;
 import com.phu.ecommerceapi.customer.application.CustomerProfileService;
 import com.phu.ecommerceapi.identity.api.AuthenticatedUser;
 import com.phu.ecommerceapi.identity.application.CurrentUser;
@@ -43,7 +44,7 @@ public class CustomerProfileController {
             @RequestParam(defaultValue = "" + DEFAULT_PROFILE_PAGE_SIZE) int size
     ) {
         validatePageRequest(page, size);
-        return CustomerProfilePageResponse.from(customerProfileService.getProfiles(page, size));
+        return customerProfileService.getProfiles(page, size);
     }
 
     private void validatePageRequest(int page, int size) {

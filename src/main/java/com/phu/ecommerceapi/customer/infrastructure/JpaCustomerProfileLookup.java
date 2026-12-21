@@ -1,7 +1,7 @@
 package com.phu.ecommerceapi.customer.infrastructure;
 
 import com.phu.ecommerceapi.customer.application.CustomerProfile;
-import com.phu.ecommerceapi.customer.application.CustomerProfilePage;
+import com.phu.ecommerceapi.customer.application.CustomerProfilePageResponse;
 import com.phu.ecommerceapi.customer.application.CustomerProfileLookup;
 import com.phu.ecommerceapi.identity.application.CurrentUser;
 import org.springframework.data.domain.Page;
@@ -28,13 +28,13 @@ public class JpaCustomerProfileLookup implements CustomerProfileLookup {
     }
 
     @Override
-    public CustomerProfilePage findProfiles(int page, int size) {
+    public CustomerProfilePageResponse findProfiles(int page, int size) {
         Page<UserModel> users = userRepo.findAllByOrderByIdAsc(PageRequest.of(page, size));
         List<CustomerProfile> profiles = users.getContent()
                 .stream()
                 .map(this::toCustomerProfile)
                 .toList();
-        return new CustomerProfilePage(
+        return new CustomerProfilePageResponse(
                 profiles,
                 users.getNumber(),
                 users.getSize(),

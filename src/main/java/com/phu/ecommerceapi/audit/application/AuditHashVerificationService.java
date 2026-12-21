@@ -24,7 +24,7 @@ public class AuditHashVerificationService {
     }
 
     @Transactional(readOnly = true)
-    public AuditHashVerificationResult verify() {
+    public AuditHashVerificationResponse verify() {
         String expectedPreviousHash = null;
         long checkedEvents = 0;
         long afterIdExclusive = 0;
@@ -35,19 +35,19 @@ public class AuditHashVerificationService {
                     properties.batchSize()
             );
             if (events.isEmpty()) {
-                return AuditHashVerificationResult.verified(checkedEvents, expectedPreviousHash);
+                return AuditHashVerificationResponse.verified(checkedEvents, expectedPreviousHash);
             }
             for (AuditEventView event : events) {
                 checkedEvents++;
                 if (event.eventHash() == null || event.eventHash().isBlank()) {
-                    return AuditHashVerificationResult.broken(
+                    return AuditHashVerificationResponse.broken(
                             checkedEvents,
                             event.id(),
                             "Audit event is missing hash"
                     );
                 }
                 if (!Objects.equals(event.previousHash(), expectedPreviousHash)) {
-                    return AuditHashVerificationResult.broken(
+                    return AuditHashVerificationResponse.broken(
                             checkedEvents,
                             event.id(),
                             "Audit event previous hash does not match chain"
@@ -56,14 +56,14 @@ public class AuditHashVerificationService {
 
                 String expectedHash = auditHashService.hash(event.toHashPayload(expectedPreviousHash));
                 if (!event.eventHash().equals(expectedHash)) {
-                    return AuditHashVerificationResult.broken(
+                    return AuditHashVerificationResponse.broken(
                             checkedEvents,
                             event.id(),
                             "Audit event hash mismatch"
                     );
                 }
                 if (event.eventSignature() != null && event.eventSignature().isBlank()) {
-                    return AuditHashVerificationResult.broken(
+                    return AuditHashVerificationResponse.broken(
                             checkedEvents,
                             event.id(),
                             "Audit event signature is blank"
@@ -71,7 +71,7 @@ public class AuditHashVerificationService {
                 }
                 if (event.eventSignature() != null
                         && !auditHashService.signatureMatches(event.eventHash(), event.eventSignature())) {
-                    return AuditHashVerificationResult.broken(
+                    return AuditHashVerificationResponse.broken(
                             checkedEvents,
                             event.id(),
                             "Audit event signature mismatch"

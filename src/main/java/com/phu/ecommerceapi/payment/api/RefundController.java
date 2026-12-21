@@ -4,7 +4,7 @@ import com.phu.ecommerceapi.identity.api.AuthenticatedUser;
 import com.phu.ecommerceapi.identity.application.CurrentUser;
 import com.phu.ecommerceapi.identity.application.SecurityExpressions;
 import com.phu.ecommerceapi.payment.application.CreateRefundCommand;
-import com.phu.ecommerceapi.payment.application.CreateRefundResult;
+import com.phu.ecommerceapi.payment.application.IdempotentResponse;
 import com.phu.ecommerceapi.payment.application.CreateRefundUseCase;
 import com.phu.ecommerceapi.payment.application.RefundAttemptResponse;
 import com.phu.ecommerceapi.shared.api.OpenApiExamples;
@@ -128,7 +128,7 @@ public class RefundController {
             @AuthenticatedUser CurrentUser currentUser
     ) {
         CreateRefundRequest request = parseRequest(requestBody);
-        CreateRefundResult result = createRefundUseCase.refund(new CreateRefundCommand(
+        IdempotentResponse result = createRefundUseCase.refund(new CreateRefundCommand(
                 paymentId,
                 currentUser,
                 idempotencyKey,

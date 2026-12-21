@@ -1,7 +1,7 @@
 package com.phu.ecommerceapi.inventory.infrastructure;
 
 import com.phu.ecommerceapi.inventory.application.InventoryPersistencePort;
-import com.phu.ecommerceapi.inventory.application.InventoryState;
+import com.phu.ecommerceapi.inventory.application.InventorySnapshot;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
@@ -16,16 +16,16 @@ public class JpaInventoryPersistenceAdapter implements InventoryPersistencePort 
     }
 
     @Override
-    public InventoryState initialize(long productId, int availableQuantity) {
+    public InventorySnapshot initialize(long productId, int availableQuantity) {
         InventoryRecord inventory = inventoryRepository.save(new InventoryRecord(productId, availableQuantity, 0));
-        return toState(inventory);
+        return toSnapshot(inventory);
     }
 
     @Override
-    public InventoryState setAvailableQuantity(long productId, int availableQuantity) {
+    public InventorySnapshot setAvailableQuantity(long productId, int availableQuantity) {
         InventoryRecord inventory = findForUpdate(productId);
         inventory.setAvailableQuantity(availableQuantity);
-        return toState(inventory);
+        return toSnapshot(inventory);
     }
 
     @Override
@@ -39,9 +39,9 @@ public class JpaInventoryPersistenceAdapter implements InventoryPersistencePort 
     }
 
     @Override
-    public Optional<InventoryState> findByProductId(long productId) {
+    public Optional<InventorySnapshot> findByProductId(long productId) {
         return inventoryRepository.findById(productId)
-                .map(this::toState);
+                .map(this::toSnapshot);
     }
 
     private InventoryRecord findForUpdate(long productId) {
@@ -51,8 +51,8 @@ public class JpaInventoryPersistenceAdapter implements InventoryPersistencePort 
                 ));
     }
 
-    private InventoryState toState(InventoryRecord inventory) {
-        return new InventoryState(
+    private InventorySnapshot toSnapshot(InventoryRecord inventory) {
+        return new InventorySnapshot(
                 inventory.getProductId(),
                 inventory.getAvailableQuantity(),
                 inventory.getReservedQuantity()

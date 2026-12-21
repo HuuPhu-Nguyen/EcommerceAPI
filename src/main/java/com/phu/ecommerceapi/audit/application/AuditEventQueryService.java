@@ -23,7 +23,7 @@ public class AuditEventQueryService {
     }
 
     @Transactional(readOnly = true)
-    public List<AuditEventSummary> recentEvents(int limit) {
+    public List<AuditEventResponse> recentEvents(int limit) {
         int safeLimit = Math.max(1, Math.min(limit, MAX_LIMIT));
         return auditEventPersistencePort.findRecentEvents(safeLimit)
                 .stream()
@@ -31,8 +31,8 @@ public class AuditEventQueryService {
                 .toList();
     }
 
-    private AuditEventSummary toResponse(AuditEventView event) {
-        return new AuditEventSummary(
+    private AuditEventResponse toResponse(AuditEventView event) {
+        return new AuditEventResponse(
                 event.id(),
                 maskActorSubject(event.actorSubject()),
                 event.action(),

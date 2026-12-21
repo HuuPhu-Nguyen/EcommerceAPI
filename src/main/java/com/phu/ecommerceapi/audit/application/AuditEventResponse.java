@@ -1,7 +1,10 @@
-package com.phu.ecommerceapi.audit.api;
+package com.phu.ecommerceapi.audit.application;
 
 import java.time.Instant;
 
+/**
+ * An audit event as readers see it: the actor's email and sensitive details are masked.
+ */
 public record AuditEventResponse(
         Long id,
         String actorSubject,

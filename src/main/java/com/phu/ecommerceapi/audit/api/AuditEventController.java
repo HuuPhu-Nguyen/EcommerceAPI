@@ -1,8 +1,8 @@
 package com.phu.ecommerceapi.audit.api;
 
 import com.phu.ecommerceapi.audit.application.AuditEventQueryService;
-import com.phu.ecommerceapi.audit.application.AuditEventSummary;
-import com.phu.ecommerceapi.audit.application.AuditHashVerificationResult;
+import com.phu.ecommerceapi.audit.application.AuditEventResponse;
+import com.phu.ecommerceapi.audit.application.AuditHashVerificationResponse;
 import com.phu.ecommerceapi.audit.application.AuditHashVerificationService;
 import com.phu.ecommerceapi.identity.application.SecurityExpressions;
 import com.phu.ecommerceapi.shared.api.OpenApiExamples;
@@ -75,10 +75,7 @@ public class AuditEventController {
     public List<AuditEventResponse> recentEvents(
             @RequestParam(defaultValue = "50") int limit
     ) {
-        return auditEventQueryService.recentEvents(limit)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return auditEventQueryService.recentEvents(limit);
     }
 
     @GetMapping("/verification")
@@ -114,32 +111,6 @@ public class AuditEventController {
             )
     })
     public AuditHashVerificationResponse verifyHashChain() {
-        AuditHashVerificationResult result = auditHashVerificationService.verify();
-        return new AuditHashVerificationResponse(
-                result.verified(),
-                result.checkedEvents(),
-                result.brokenEventId(),
-                result.latestHash(),
-                result.message()
-        );
-    }
-
-    private AuditEventResponse toResponse(AuditEventSummary event) {
-        return new AuditEventResponse(
-                event.id(),
-                event.actorSubject(),
-                event.action(),
-                event.resourceType(),
-                event.resourceId(),
-                event.details(),
-                event.requestId(),
-                event.externalCorrelationId(),
-                event.ipAddress(),
-                event.userAgent(),
-                event.createdAt(),
-                event.previousHash(),
-                event.eventHash(),
-                event.eventSignature()
-        );
+        return auditHashVerificationService.verify();
     }
 }

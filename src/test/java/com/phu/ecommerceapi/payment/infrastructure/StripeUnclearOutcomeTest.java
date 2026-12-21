@@ -14,10 +14,9 @@ import com.phu.ecommerceapi.ledger.infrastructure.LedgerTransactionRepository;
 import com.phu.ecommerceapi.order.domain.OrderStatus;
 import com.phu.ecommerceapi.order.infrastructure.CustomerOrderRepository;
 import com.phu.ecommerceapi.payment.application.CreatePaymentCommand;
-import com.phu.ecommerceapi.payment.application.CreatePaymentResult;
+import com.phu.ecommerceapi.payment.application.IdempotentResponse;
 import com.phu.ecommerceapi.payment.application.CreatePaymentUseCase;
 import com.phu.ecommerceapi.payment.application.CreateRefundCommand;
-import com.phu.ecommerceapi.payment.application.CreateRefundResult;
 import com.phu.ecommerceapi.payment.application.CreateRefundUseCase;
 import com.phu.ecommerceapi.payment.application.PaymentAttemptService;
 import com.phu.ecommerceapi.payment.application.StripePaymentIntentSnapshot;
@@ -291,12 +290,12 @@ class StripeUnclearOutcomeTest {
     void repeatingTheRequestGivesTheRealOutcomeOnceItIsKnown() throws Exception {
         PlacedOrder order = placeOrder();
         stripe.actThenFailWith(timeout());
-        CreatePaymentResult unknown = pay(order, "same-key");
+        IdempotentResponse unknown = pay(order, "same-key");
         assertThat(pay(order, "same-key")).isEqualTo(unknown);
 
         deliverPaymentSucceeded(order);
 
-        CreatePaymentResult settled = pay(order, "same-key");
+        IdempotentResponse settled = pay(order, "same-key");
         assertThat(settled.httpStatus()).isEqualTo(200);
         assertThat(settled.responseBody()).contains("\"status\":\"SUCCEEDED\"");
         assertThat(pay(order, "same-key")).isEqualTo(settled);
@@ -339,7 +338,7 @@ class StripeUnclearOutcomeTest {
         PlacedOrder order = placeOrder();
         pay(order, "paid");
         stripe.actThenFailWith(serverError());
-        CreateRefundResult unknown = refund(order, "refund-key");
+        IdempotentResponse unknown = refund(order, "refund-key");
         assertThat(unknown.httpStatus()).isEqualTo(503);
         assertThat(refund(order, "refund-key")).isEqualTo(unknown);
 
@@ -411,7 +410,7 @@ class StripeUnclearOutcomeTest {
         assertThat(reconciliationService.runReport().healthy()).isTrue();
     }
 
-    private CreatePaymentResult pay(PlacedOrder order, String idempotencyKey) {
+    private IdempotentResponse pay(PlacedOrder order, String idempotencyKey) {
         return createPaymentUseCase.create(new CreatePaymentCommand(
                 order.customer(),
                 "unclear-outcome-" + idempotencyKey,
@@ -422,7 +421,7 @@ class StripeUnclearOutcomeTest {
         ));
     }
 
-    private CreateRefundResult refund(PlacedOrder order, String idempotencyKey) {
+    private IdempotentResponse refund(PlacedOrder order, String idempotencyKey) {
         return createRefundUseCase.refund(new CreateRefundCommand(
                 paymentOf(order).getId(),
                 order.customer(),

@@ -48,7 +48,7 @@ public class CreateRefundUseCase {
         this.paymentProviderRegistry = paymentProviderRegistry;
     }
 
-    public CreateRefundResult refund(CreateRefundCommand command) {
+    public IdempotentResponse refund(CreateRefundCommand command) {
         long customerId = resolveCustomerId(command.currentUser());
 
         PaymentIdempotencyCommand idempotencyCommand = new PaymentIdempotencyCommand(
@@ -113,14 +113,14 @@ public class CreateRefundUseCase {
      * Saves the answer for repeats of the same request, unless the outcome is still unknown. A
      * repeat then looks again, so it gets the real outcome as soon as we know it.
      */
-    private CreateRefundResult answer(long idempotencyRecordId, RefundAttemptResponse response) {
+    private IdempotentResponse answer(long idempotencyRecordId, RefundAttemptResponse response) {
         String responseBody = serialize(response);
         if (PROVIDER_TIMEOUT_STATUS.equals(response.status())) {
-            return new CreateRefundResult(HttpStatus.SERVICE_UNAVAILABLE.value(), responseBody);
+            return new IdempotentResponse(HttpStatus.SERVICE_UNAVAILABLE.value(), responseBody);
         }
         int httpStatus = HttpStatus.OK.value();
         idempotencyService.complete(idempotencyRecordId, httpStatus, responseBody);
-        return new CreateRefundResult(httpStatus, responseBody);
+        return new IdempotentResponse(httpStatus, responseBody);
     }
 
     private PaymentProvider resolveRefundProvider(RefundablePayment payment, CurrentUser actor) {
@@ -139,9 +139,9 @@ public class CreateRefundUseCase {
         }
     }
 
-    private CreateRefundResult replayOrRecover(PaymentIdempotencyDecision decision, CurrentUser actor) {
+    private IdempotentResponse replayOrRecover(PaymentIdempotencyDecision decision, CurrentUser actor) {
         if (decision.type() == PaymentIdempotencyDecisionType.REPLAY) {
-            return new CreateRefundResult(decision.responseStatus(), decision.responseBody());
+            return new IdempotentResponse(decision.responseStatus(), decision.responseBody());
         }
         if (decision.type() == PaymentIdempotencyDecisionType.IN_PROGRESS) {
             if (REFUND_RESOURCE_TYPE.equals(decision.resourceType()) && decision.resourceId() != null) {
@@ -152,7 +152,7 @@ public class CreateRefundUseCase {
         throw new IllegalStateException("Unexpected idempotency decision: " + decision.type());
     }
 
-    private CreateRefundResult recoverLinkedRefundAttempt(PaymentIdempotencyDecision decision, CurrentUser actor) {
+    private IdempotentResponse recoverLinkedRefundAttempt(PaymentIdempotencyDecision decision, CurrentUser actor) {
         RefundAttemptResponse response = refundAttemptService.findAttemptResponse(decision.resourceId())
                 .orElseThrow(() -> new ConflictException("Refund request is already in progress"));
 

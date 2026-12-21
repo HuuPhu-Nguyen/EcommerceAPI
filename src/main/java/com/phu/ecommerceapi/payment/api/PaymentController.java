@@ -4,7 +4,7 @@ import com.phu.ecommerceapi.identity.api.AuthenticatedUser;
 import com.phu.ecommerceapi.identity.application.CurrentUser;
 import com.phu.ecommerceapi.identity.application.SecurityExpressions;
 import com.phu.ecommerceapi.payment.application.CreatePaymentCommand;
-import com.phu.ecommerceapi.payment.application.CreatePaymentResult;
+import com.phu.ecommerceapi.payment.application.IdempotentResponse;
 import com.phu.ecommerceapi.payment.application.CreatePaymentUseCase;
 import com.phu.ecommerceapi.payment.application.PaymentAttemptResponse;
 import com.phu.ecommerceapi.payment.application.PaymentLookupService;
@@ -185,7 +185,7 @@ public class PaymentController {
             @AuthenticatedUser CurrentUser currentUser
     ) {
         CreatePaymentRequest request = parseRequest(requestBody);
-        CreatePaymentResult result = createPaymentUseCase.create(new CreatePaymentCommand(
+        IdempotentResponse result = createPaymentUseCase.create(new CreatePaymentCommand(
                 currentUser,
                 idempotencyKey,
                 requestBody,

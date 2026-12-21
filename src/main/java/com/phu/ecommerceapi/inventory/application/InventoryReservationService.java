@@ -29,9 +29,9 @@ public class InventoryReservationService {
 
     @Transactional
     public InventorySnapshot initializeInventory(long productId, int availableQuantity) {
-        InventoryState inventory = inventoryPersistencePort.initialize(productId, availableQuantity);
+        InventorySnapshot inventory = inventoryPersistencePort.initialize(productId, availableQuantity);
         recordStockChanged(inventory, "INITIALIZED");
-        return toSnapshot(inventory);
+        return inventory;
     }
 
     @Transactional
@@ -39,9 +39,9 @@ public class InventoryReservationService {
         if (availableQuantity < 0) {
             throw new IllegalArgumentException("Available quantity cannot be negative");
         }
-        InventoryState inventory = inventoryPersistencePort.setAvailableQuantity(productId, availableQuantity);
+        InventorySnapshot inventory = inventoryPersistencePort.setAvailableQuantity(productId, availableQuantity);
         recordStockChanged(inventory, "AVAILABLE_QUANTITY_SET");
-        return toSnapshot(inventory);
+        return inventory;
     }
 
     @Transactional
@@ -77,28 +77,15 @@ public class InventoryReservationService {
 
     @Transactional(readOnly = true)
     public InventorySnapshot getInventory(long productId) {
-        InventoryState inventory = inventory(productId);
-        return new InventorySnapshot(
-                inventory.productId(),
-                inventory.availableQuantity(),
-                inventory.reservedQuantity()
-        );
+        return inventory(productId);
     }
 
-    private InventoryState inventory(long productId) {
+    private InventorySnapshot inventory(long productId) {
         return inventoryPersistencePort.findByProductId(productId)
                 .orElseThrow(() -> new NotFoundException("Inventory not found"));
     }
 
-    private InventorySnapshot toSnapshot(InventoryState inventory) {
-        return new InventorySnapshot(
-                inventory.productId(),
-                inventory.availableQuantity(),
-                inventory.reservedQuantity()
-        );
-    }
-
-    private void recordStockChanged(InventoryState inventory, String reason) {
+    private void recordStockChanged(InventorySnapshot inventory, String reason) {
         outboxEventRecorder.record(
                 PRODUCT_AGGREGATE_TYPE,
                 Long.toString(inventory.productId()),

@@ -4,9 +4,9 @@ import java.util.Optional;
 
 public interface InventoryPersistencePort {
 
-    InventoryState initialize(long productId, int availableQuantity);
+    InventorySnapshot initialize(long productId, int availableQuantity);
 
-    InventoryState setAvailableQuantity(long productId, int availableQuantity);
+    InventorySnapshot setAvailableQuantity(long productId, int availableQuantity);
 
     boolean reserve(long productId, int requestedQuantity);
 
@@ -16,5 +16,5 @@ public interface InventoryPersistencePort {
      */
     int release(long productId, int requestedQuantity);
 
-    Optional<InventoryState> findByProductId(long productId);
+    Optional<InventorySnapshot> findByProductId(long productId);
 }

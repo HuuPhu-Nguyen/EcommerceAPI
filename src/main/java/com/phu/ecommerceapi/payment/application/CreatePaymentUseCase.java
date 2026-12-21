@@ -52,7 +52,7 @@ public class CreatePaymentUseCase {
         this.paymentProviderAvailabilityService = paymentProviderAvailabilityService;
     }
 
-    public CreatePaymentResult create(CreatePaymentCommand command) {
+    public IdempotentResponse create(CreatePaymentCommand command) {
         long customerId = resolveCustomerId(command.currentUser());
 
         PaymentIdempotencyCommand idempotencyCommand = new PaymentIdempotencyCommand(
@@ -130,19 +130,19 @@ public class CreatePaymentUseCase {
      * Saves the answer for repeats of the same request, unless the outcome is still unknown. A
      * repeat then looks again, so it gets the real outcome as soon as we know it.
      */
-    private CreatePaymentResult answer(long idempotencyRecordId, PaymentAttemptResponse response) {
+    private IdempotentResponse answer(long idempotencyRecordId, PaymentAttemptResponse response) {
         String responseBody = serialize(response);
         if (PROVIDER_TIMEOUT_STATUS.equals(response.status())) {
-            return new CreatePaymentResult(HttpStatus.SERVICE_UNAVAILABLE.value(), responseBody);
+            return new IdempotentResponse(HttpStatus.SERVICE_UNAVAILABLE.value(), responseBody);
         }
         int httpStatus = HttpStatus.OK.value();
         idempotencyService.complete(idempotencyRecordId, httpStatus, responseBody);
-        return new CreatePaymentResult(httpStatus, responseBody);
+        return new IdempotentResponse(httpStatus, responseBody);
     }
 
-    private CreatePaymentResult replayOrRecover(PaymentIdempotencyDecision decision, CurrentUser actor) {
+    private IdempotentResponse replayOrRecover(PaymentIdempotencyDecision decision, CurrentUser actor) {
         if (decision.type() == PaymentIdempotencyDecisionType.REPLAY) {
-            return new CreatePaymentResult(decision.responseStatus(), decision.responseBody());
+            return new IdempotentResponse(decision.responseStatus(), decision.responseBody());
         }
         if (decision.type() == PaymentIdempotencyDecisionType.IN_PROGRESS) {
             if (PAYMENT_RESOURCE_TYPE.equals(decision.resourceType()) && decision.resourceId() != null) {
@@ -153,7 +153,7 @@ public class CreatePaymentUseCase {
         throw new IllegalStateException("Unexpected idempotency decision: " + decision.type());
     }
 
-    private CreatePaymentResult recoverLinkedPaymentAttempt(PaymentIdempotencyDecision decision, CurrentUser actor) {
+    private IdempotentResponse recoverLinkedPaymentAttempt(PaymentIdempotencyDecision decision, CurrentUser actor) {
         PaymentAttemptResponse response = paymentAttemptService.findAttemptResponse(decision.resourceId())
                 .orElseThrow(() -> new ConflictException("Payment request is already in progress"));
 

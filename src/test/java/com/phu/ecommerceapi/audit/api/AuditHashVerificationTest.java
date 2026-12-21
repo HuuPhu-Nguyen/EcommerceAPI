@@ -4,7 +4,7 @@ import com.phu.ecommerceapi.audit.application.AuditEventCommand;
 import com.phu.ecommerceapi.audit.application.AuditEventRecorder;
 import com.phu.ecommerceapi.audit.application.AuditHashPayload;
 import com.phu.ecommerceapi.audit.application.AuditHashService;
-import com.phu.ecommerceapi.audit.application.AuditHashVerificationResult;
+import com.phu.ecommerceapi.audit.application.AuditHashVerificationResponse;
 import com.phu.ecommerceapi.audit.application.AuditHashVerificationService;
 import com.phu.ecommerceapi.audit.infrastructure.AuditEventRecord;
 import com.phu.ecommerceapi.audit.infrastructure.AuditEventRepository;
@@ -78,7 +78,7 @@ class AuditHashVerificationTest {
         auditEventRecorder.record(command("REFUND_SUCCEEDED", "REFUND", "refund-1", "amount=20.00 USD"));
 
         List<AuditEventRecord> events = eventsByIdAsc();
-        AuditHashVerificationResult result = verificationService.verify();
+        AuditHashVerificationResponse result = verificationService.verify();
 
         assertThat(events).hasSize(2);
         assertThat(events.get(0).getPreviousHash()).isNull();
@@ -104,7 +104,7 @@ class AuditHashVerificationTest {
                 .isInstanceOf(DataAccessException.class)
                 .hasMessageContaining("audit events are append-only");
 
-        AuditHashVerificationResult result = verificationService.verify();
+        AuditHashVerificationResponse result = verificationService.verify();
 
         assertThat(result.verified()).isTrue();
         assertThat(result.checkedEvents()).isEqualTo(1);
@@ -198,7 +198,7 @@ class AuditHashVerificationTest {
                 Instant.parse("2026-07-06T08:00:00Z")
         );
 
-        AuditHashVerificationResult result = verificationService.verify();
+        AuditHashVerificationResponse result = verificationService.verify();
 
         assertThat(result.verified()).isFalse();
         assertThat(result.checkedEvents()).isEqualTo(1);
@@ -224,7 +224,7 @@ class AuditHashVerificationTest {
                 createdAt
         );
 
-        AuditHashVerificationResult result = verificationService.verify();
+        AuditHashVerificationResponse result = verificationService.verify();
 
         assertThat(result.verified()).isFalse();
         assertThat(result.checkedEvents()).isEqualTo(1);

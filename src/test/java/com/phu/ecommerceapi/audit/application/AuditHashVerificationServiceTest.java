@@ -21,7 +21,7 @@ class AuditHashVerificationServiceTest {
         persistencePort.events = sealedChain(1, 2, 3, 4, 5);
         AuditHashVerificationService service = service(persistencePort, 2);
 
-        AuditHashVerificationResult result = service.verify();
+        AuditHashVerificationResponse result = service.verify();
 
         assertThat(result.verified()).isTrue();
         assertThat(result.checkedEvents()).isEqualTo(5);
@@ -41,7 +41,7 @@ class AuditHashVerificationServiceTest {
         persistencePort.events = List.of(events.get(0), brokenEvent, events.get(2));
         AuditHashVerificationService service = service(persistencePort, 1);
 
-        AuditHashVerificationResult result = service.verify();
+        AuditHashVerificationResponse result = service.verify();
 
         assertThat(result.verified()).isFalse();
         assertThat(result.checkedEvents()).isEqualTo(2);
@@ -56,7 +56,7 @@ class AuditHashVerificationServiceTest {
         persistencePort.events = sealedChain(1, 2, 3);
         AuditHashVerificationService service = service(persistencePort, 2);
 
-        AuditHashVerificationResult result = service.verify();
+        AuditHashVerificationResponse result = service.verify();
 
         assertThat(result.verified()).isTrue();
         assertThat(result.checkedEvents()).isEqualTo(3);
@@ -77,7 +77,7 @@ class AuditHashVerificationServiceTest {
         persistencePort.events = List.of(events.get(0), brokenEvent);
         AuditHashVerificationService service = service(persistencePort, 2);
 
-        AuditHashVerificationResult result = service.verify();
+        AuditHashVerificationResponse result = service.verify();
 
         assertThat(result.verified()).isFalse();
         assertThat(result.checkedEvents()).isEqualTo(2);
@@ -93,7 +93,7 @@ class AuditHashVerificationServiceTest {
                 .toList();
         AuditHashVerificationService service = service(persistencePort, 2);
 
-        AuditHashVerificationResult result = service.verify();
+        AuditHashVerificationResponse result = service.verify();
 
         assertThat(result.verified()).isTrue();
         assertThat(result.checkedEvents()).isEqualTo(2);

@@ -10,7 +10,7 @@ public interface CustomerProfileLookup {
 
     Optional<CustomerProfile> findCurrentUserProfile(CurrentUser currentUser);
 
-    CustomerProfilePage findProfiles(int page, int size);
+    CustomerProfilePageResponse findProfiles(int page, int size);
 
     /**
      * Returns the signed-in customer's id, which orders and payments record as their owner.

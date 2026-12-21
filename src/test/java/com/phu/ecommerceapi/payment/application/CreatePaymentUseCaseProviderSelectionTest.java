@@ -122,7 +122,7 @@ class CreatePaymentUseCaseProviderSelectionTest {
         when(paymentAttemptService.completeAttempt(eq(paymentId), any(PaymentProviderResult.class), eq(CURRENT_USER)))
                 .thenReturn(paymentResponse(paymentId, orderId));
 
-        CreatePaymentResult result = useCase.create(command(orderId, "stripe"));
+        IdempotentResponse result = useCase.create(command(orderId, "stripe"));
 
         assertThat(result.httpStatus()).isEqualTo(HttpStatus.OK.value());
         assertThat(result.responseBody()).contains("\"provider\":\"stripe\"");

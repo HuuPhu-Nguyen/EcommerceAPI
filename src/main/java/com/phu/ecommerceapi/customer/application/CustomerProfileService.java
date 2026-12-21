@@ -27,7 +27,7 @@ public class CustomerProfileService {
         return customerProfileProvisioningPort.provisionCurrentProfile(currentUser);
     }
 
-    public CustomerProfilePage getProfiles(int page, int size) {
+    public CustomerProfilePageResponse getProfiles(int page, int size) {
         return customerProfileLookup.findProfiles(page, size);
     }
 }
