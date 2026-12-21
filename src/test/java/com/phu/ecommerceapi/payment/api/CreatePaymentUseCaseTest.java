@@ -21,6 +21,7 @@ import com.phu.ecommerceapi.order.domain.OrderStatus;
 import com.phu.ecommerceapi.order.infrastructure.CustomerOrderRecord;
 import com.phu.ecommerceapi.order.infrastructure.CustomerOrderRepository;
 import com.phu.ecommerceapi.payment.domain.PaymentStatus;
+import com.phu.ecommerceapi.payment.application.PaymentAttemptService;
 import com.phu.ecommerceapi.payment.infrastructure.PaymentIdempotencyRecord;
 import com.phu.ecommerceapi.payment.infrastructure.PaymentIdempotencyRecordRepository;
 import com.phu.ecommerceapi.payment.infrastructure.PaymentRecord;
@@ -34,6 +35,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -46,6 +48,7 @@ import java.util.UUID;
 
 import static com.phu.ecommerceapi.audit.AuditEventTestCleaner.clearAuditEvents;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -94,6 +97,9 @@ class CreatePaymentUseCaseTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private PaymentAttemptService paymentAttemptService;
 
     @BeforeEach
     void resetData() {
@@ -169,6 +175,31 @@ class CreatePaymentUseCaseTest {
         } finally {
             restoreLedgerAccounts();
         }
+    }
+
+    @Test
+    void chargeTheLedgerHasNotRecordedYetStillBlocksAnotherCharge() throws Exception {
+        String username = "payment-ledger-behind@example.com";
+        UUID orderId = pendingOrder(username);
+
+        disableLedgerAccountCode("ORDER_REVENUE");
+        try {
+            createPayment(username, "payment-ledger-behind-key-1", paymentJson(orderId, "pm_approved"))
+                    .andExpect(status().isBadRequest());
+        } finally {
+            restoreLedgerAccounts();
+        }
+
+        createPayment(username, "payment-ledger-behind-key-2", paymentJson(orderId, "pm_approved"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.detail").value("Order already has a successful payment"));
+
+        assertThat(orderRepository.findById(orderId).orElseThrow().getStatus())
+                .isEqualTo(OrderStatus.PENDING_PAYMENT);
+        assertThat(paymentRepository.findAll())
+                .extracting(PaymentRecord::getStatus)
+                .containsExactly(PaymentStatus.PROVIDER_SUCCEEDED_LEDGER_PENDING);
     }
 
     @Test
@@ -423,6 +454,24 @@ class CreatePaymentUseCaseTest {
         assertThat(paymentRepository.findAll()).isEmpty();
         assertThat(idempotencyRepository.findAll()).isEmpty();
         assertThat(auditActions()).doesNotContain("PAYMENT_SUCCEEDED", "PAYMENT_FAILED");
+    }
+
+    @Test
+    void startingAnAttemptRechecksOwnershipUnderTheLock() throws Exception {
+        UUID orderId = pendingOrder("payment-lock-owner@example.com");
+        long attackerId = user("payment-lock-attacker@example.com").getId();
+
+        assertThatThrownBy(() -> paymentAttemptService.startAttempt(
+                attackerId,
+                orderId,
+                "payment-lock-key",
+                "fake",
+                "payment:fake:payment-lock-key"
+        ))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("Order does not belong to current user");
+
+        assertThat(paymentRepository.findAll()).isEmpty();
     }
 
     @Test

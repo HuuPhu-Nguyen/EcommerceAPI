@@ -5,7 +5,12 @@ import com.phu.ecommerceapi.audit.application.AuditEventRecorder;
 import com.phu.ecommerceapi.identity.application.CurrentUser;
 import com.phu.ecommerceapi.ledger.application.PaymentLedgerPostingCommand;
 import com.phu.ecommerceapi.ledger.application.PaymentLedgerPostingPort;
+import com.phu.ecommerceapi.payment.domain.OrderForPayment;
+import com.phu.ecommerceapi.payment.domain.PaymentRefusal;
+import com.phu.ecommerceapi.shared.api.ConflictException;
+import com.phu.ecommerceapi.shared.api.NotFoundException;
 import com.phu.ecommerceapi.shared.observability.BusinessMetrics;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,7 +47,10 @@ public class PaymentAttemptService {
         if (providerCode == null || providerCode.isBlank()) {
             throw new IllegalArgumentException("payment provider code is required");
         }
-        return paymentAttempts.validatePayable(customerId, orderId, providerCode);
+        OrderForPayment order = paymentAttempts.findOrderForPayment(orderId)
+                .orElseThrow(() -> new NotFoundException("Order not found"));
+        assertMayPay(order, customerId);
+        return new PaymentPayableOrder(order.orderId(), order.total(), order.currency());
     }
 
     @Transactional
@@ -59,13 +67,19 @@ public class PaymentAttemptService {
         if (providerIdempotencyKey == null || providerIdempotencyKey.isBlank()) {
             throw new IllegalArgumentException("payment provider idempotency key is required");
         }
-        return paymentAttempts.startAttempt(
-                customerId,
-                orderId,
-                idempotencyKey,
-                providerCode,
-                providerIdempotencyKey
-        );
+        OrderForPayment order = paymentAttempts.lockOrderForPayment(orderId)
+                .orElseThrow(() -> new NotFoundException("Order not found"));
+        assertMayPay(order, customerId);
+        return paymentAttempts.createAttempt(orderId, idempotencyKey, providerCode, providerIdempotencyKey);
+    }
+
+    private static void assertMayPay(OrderForPayment order, long customerId) {
+        order.refusalFor(customerId).ifPresent(refusal -> {
+            if (refusal == PaymentRefusal.NOT_OWNER) {
+                throw new AccessDeniedException(refusal.message());
+            }
+            throw new ConflictException(refusal.message());
+        });
     }
 
     @Transactional

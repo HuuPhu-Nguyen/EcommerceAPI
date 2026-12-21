@@ -77,18 +77,12 @@ public interface PaymentRecordRepository extends JpaRepository<PaymentRecord, UU
 
     Optional<PaymentRecord> findFirstByOrderIdOrderByCreatedAtDesc(UUID orderId);
 
-    boolean existsByOrderIdAndStatus(UUID orderId, PaymentStatus status);
-
     @Query("""
-            select count(payment) > 0
+            select distinct payment.status
             from PaymentRecord payment
             where payment.order.id = :orderId
-              and payment.status in :statuses
             """)
-    boolean existsByOrderIdAndStatusIn(
-            @Param("orderId") UUID orderId,
-            @Param("statuses") Collection<PaymentStatus> statuses
-    );
+    List<PaymentStatus> findStatusesByOrderId(@Param("orderId") UUID orderId);
 
     boolean existsByOrderIdAndStatusNot(UUID orderId, PaymentStatus status);
 

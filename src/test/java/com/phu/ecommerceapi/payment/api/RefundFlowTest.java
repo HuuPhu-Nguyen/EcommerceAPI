@@ -20,6 +20,7 @@ import com.phu.ecommerceapi.ledger.infrastructure.LedgerTransactionRepository;
 import com.phu.ecommerceapi.order.domain.OrderStatus;
 import com.phu.ecommerceapi.order.infrastructure.CustomerOrderRecord;
 import com.phu.ecommerceapi.order.infrastructure.CustomerOrderRepository;
+import com.phu.ecommerceapi.payment.application.RefundAttemptService;
 import com.phu.ecommerceapi.payment.domain.PaymentStatus;
 import com.phu.ecommerceapi.payment.domain.RefundStatus;
 import com.phu.ecommerceapi.payment.infrastructure.PaymentIdempotencyRecord;
@@ -28,6 +29,7 @@ import com.phu.ecommerceapi.payment.infrastructure.PaymentRecord;
 import com.phu.ecommerceapi.payment.infrastructure.PaymentRecordRepository;
 import com.phu.ecommerceapi.payment.infrastructure.RefundRecord;
 import com.phu.ecommerceapi.payment.infrastructure.RefundRecordRepository;
+import com.phu.ecommerceapi.shared.api.ConflictException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -107,6 +109,9 @@ class RefundFlowTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private RefundAttemptService refundAttemptService;
 
     @BeforeEach
     void resetData() {
@@ -288,6 +293,23 @@ class RefundFlowTest {
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
         assertThat(refundRepository.findAll()).isEmpty();
         assertThat(refundLedgerTransactions()).isEmpty();
+    }
+
+    @Test
+    void startingARefundRechecksThePaymentUnderTheLock() throws Exception {
+        PaymentFixture fixture = failedPayment("refund-lock-check@example.com");
+        long customerId = paymentRepository.findById(fixture.paymentId()).orElseThrow().getCustomerId();
+
+        assertThatThrownBy(() -> refundAttemptService.startAttempt(
+                customerId,
+                fixture.paymentId(),
+                "refund-lock-key",
+                "customer requested"
+        ))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Payment is not refundable");
+
+        assertThat(refundRepository.findAll()).isEmpty();
     }
 
     @Test

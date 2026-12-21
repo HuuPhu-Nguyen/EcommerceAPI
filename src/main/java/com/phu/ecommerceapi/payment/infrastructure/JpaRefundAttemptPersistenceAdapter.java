@@ -1,27 +1,24 @@
 package com.phu.ecommerceapi.payment.infrastructure;
 
-import com.phu.ecommerceapi.order.domain.OrderStatus;
 import com.phu.ecommerceapi.payment.application.PaymentRefundProviderResult;
 import com.phu.ecommerceapi.payment.application.RefundAttemptPersistencePort;
 import com.phu.ecommerceapi.payment.application.RefundAttemptSnapshot;
 import com.phu.ecommerceapi.payment.application.RefundAttemptUpdate;
 import com.phu.ecommerceapi.payment.application.RefundAttemptView;
 import com.phu.ecommerceapi.payment.application.RefundWebhookAttempt;
-import com.phu.ecommerceapi.payment.application.RefundablePayment;
 import com.phu.ecommerceapi.payment.application.UnknownProviderOutcome;
-import com.phu.ecommerceapi.payment.domain.PaymentStatus;
+import com.phu.ecommerceapi.payment.domain.PaymentForRefund;
 import com.phu.ecommerceapi.payment.domain.RefundStatus;
 import com.phu.ecommerceapi.shared.api.ConflictException;
 import com.phu.ecommerceapi.shared.api.NotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Component
@@ -39,32 +36,24 @@ public class JpaRefundAttemptPersistenceAdapter implements RefundAttemptPersiste
     }
 
     @Override
-    public RefundablePayment validateRefundable(long customerId, UUID paymentId) {
-        PaymentRecord payment = paymentRepository.findWithOrderById(paymentId)
-                .orElseThrow(() -> new NotFoundException("Payment not found"));
-        assertRefundable(payment, customerId);
-        return new RefundablePayment(payment.getId(), payment.getProviderCode());
+    public Optional<PaymentForRefund> findPaymentForRefund(UUID paymentId) {
+        return paymentRepository.findWithOrderById(paymentId).map(this::paymentForRefund);
     }
 
     @Override
-    public RefundAttemptSnapshot startAttempt(
-            long customerId,
+    public Optional<PaymentForRefund> lockPaymentForRefund(UUID paymentId) {
+        return paymentRepository.lockById(paymentId).flatMap(this::findPaymentForRefund);
+    }
+
+    @Override
+    public RefundAttemptSnapshot createRefund(
             UUID paymentId,
             String idempotencyKey,
+            String providerIdempotencyKey,
             String reason
     ) {
-        paymentRepository.lockById(paymentId)
-                .orElseThrow(() -> new NotFoundException("Payment not found"));
         PaymentRecord payment = paymentRepository.findWithOrderById(paymentId)
                 .orElseThrow(() -> new NotFoundException("Payment not found"));
-        assertRefundable(payment, customerId);
-
-        String providerIdempotencyKey = providerRefundIdempotencyKey(
-                payment.getProviderCode(),
-                customerId,
-                paymentId,
-                idempotencyKey
-        );
         RefundRecord refund = RefundRecord.pending(payment, idempotencyKey, providerIdempotencyKey, reason);
         try {
             refund = refundRepository.saveAndFlush(refund);
@@ -171,28 +160,6 @@ public class JpaRefundAttemptPersistenceAdapter implements RefundAttemptPersiste
                 .orElseThrow(() -> new NotFoundException("Refund not found"));
     }
 
-    private void assertRefundable(PaymentRecord payment, long customerId) {
-        if (payment.getCustomerId() != customerId) {
-            throw new AccessDeniedException("Payment does not belong to current user");
-        }
-        if (payment.getStatus() != PaymentStatus.SUCCEEDED) {
-            throw new ConflictException("Payment is not refundable");
-        }
-        if (payment.getOrder().getStatus() != OrderStatus.PAID) {
-            throw new ConflictException("Order is not refundable");
-        }
-        if (payment.getProviderPaymentId() == null || payment.getProviderPaymentId().isBlank()) {
-            throw new ConflictException("Payment is missing provider confirmation");
-        }
-        if (payment.getAmount() == null || payment.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ConflictException("Refund amount must be positive");
-        }
-        // A failed refund moved no money, so it does not block a retry; any other refund does.
-        if (refundRepository.existsByPaymentIdAndStatusNot(payment.getId(), RefundStatus.FAILED)) {
-            throw new ConflictException("Payment already has a refund");
-        }
-    }
-
     private RefundAttemptView toView(RefundRecord refund) {
         return new RefundAttemptView(
                 refund.getId(),
@@ -211,17 +178,17 @@ public class JpaRefundAttemptPersistenceAdapter implements RefundAttemptPersiste
         );
     }
 
-    private String providerRefundIdempotencyKey(
-            String providerCode,
-            long customerId,
-            UUID paymentId,
-            String idempotencyKey
-    ) {
-        return "refund:%s:%d:%s:%s".formatted(
-                normalizeProviderCode(providerCode),
-                customerId,
-                paymentId,
-                idempotencyKey.trim()
+    private PaymentForRefund paymentForRefund(PaymentRecord payment) {
+        String providerPaymentId = payment.getProviderPaymentId();
+        return new PaymentForRefund(
+                payment.getId(),
+                payment.getCustomerId(),
+                payment.getStatus(),
+                payment.getOrder().getStatus(),
+                payment.getProviderCode(),
+                providerPaymentId != null && !providerPaymentId.isBlank(),
+                payment.getAmount(),
+                Set.copyOf(refundRepository.findStatusesByPaymentId(payment.getId()))
         );
     }
 

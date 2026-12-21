@@ -6,10 +6,16 @@ import com.phu.ecommerceapi.identity.application.CurrentUser;
 import com.phu.ecommerceapi.ledger.application.PaymentLedgerPostingPort;
 import com.phu.ecommerceapi.ledger.application.RefundLedgerPostingCommand;
 import com.phu.ecommerceapi.order.application.OrderStockReleaseService;
+import com.phu.ecommerceapi.payment.domain.PaymentForRefund;
+import com.phu.ecommerceapi.payment.domain.RefundRefusal;
+import com.phu.ecommerceapi.shared.api.ConflictException;
+import com.phu.ecommerceapi.shared.api.NotFoundException;
 import com.phu.ecommerceapi.shared.observability.BusinessMetrics;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -43,7 +49,10 @@ public class RefundAttemptService {
 
     @Transactional(readOnly = true)
     public RefundablePayment validateRefundable(long customerId, UUID paymentId) {
-        return refundAttempts.validateRefundable(customerId, paymentId);
+        PaymentForRefund payment = refundAttempts.findPaymentForRefund(paymentId)
+                .orElseThrow(() -> new NotFoundException("Payment not found"));
+        assertMayRefund(payment, customerId);
+        return new RefundablePayment(payment.paymentId(), payment.providerCode());
     }
 
     @Transactional
@@ -53,7 +62,43 @@ public class RefundAttemptService {
             String idempotencyKey,
             String reason
     ) {
-        return refundAttempts.startAttempt(customerId, paymentId, idempotencyKey, reason);
+        PaymentForRefund payment = refundAttempts.lockPaymentForRefund(paymentId)
+                .orElseThrow(() -> new NotFoundException("Payment not found"));
+        assertMayRefund(payment, customerId);
+        String providerIdempotencyKey = providerRefundIdempotencyKey(
+                payment.providerCode(),
+                customerId,
+                paymentId,
+                idempotencyKey
+        );
+        return refundAttempts.createRefund(paymentId, idempotencyKey, providerIdempotencyKey, reason);
+    }
+
+    private static void assertMayRefund(PaymentForRefund payment, long customerId) {
+        payment.refusalFor(customerId).ifPresent(refusal -> {
+            if (refusal == RefundRefusal.NOT_OWNER) {
+                throw new AccessDeniedException(refusal.message());
+            }
+            throw new ConflictException(refusal.message());
+        });
+    }
+
+    // The provider treats a repeated key as the same refund, so retrying with the same client key cannot refund twice.
+    private static String providerRefundIdempotencyKey(
+            String providerCode,
+            long customerId,
+            UUID paymentId,
+            String idempotencyKey
+    ) {
+        if (providerCode == null || providerCode.isBlank()) {
+            throw new IllegalArgumentException("payment provider code is required");
+        }
+        return "refund:%s:%d:%s:%s".formatted(
+                providerCode.trim().toLowerCase(Locale.ROOT),
+                customerId,
+                paymentId,
+                idempotencyKey.trim()
+        );
     }
 
     @Transactional

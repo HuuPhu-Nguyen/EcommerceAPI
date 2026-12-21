@@ -1,14 +1,26 @@
 package com.phu.ecommerceapi.payment.application;
 
+import com.phu.ecommerceapi.payment.domain.PaymentForRefund;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface RefundAttemptPersistencePort {
 
-    RefundablePayment validateRefundable(long customerId, UUID paymentId);
+    Optional<PaymentForRefund> findPaymentForRefund(UUID paymentId);
 
-    RefundAttemptSnapshot startAttempt(long customerId, UUID paymentId, String idempotencyKey, String reason);
+    /**
+     * Locks the payment until the transaction ends, so no other refund attempt for it can start meanwhile.
+     */
+    Optional<PaymentForRefund> lockPaymentForRefund(UUID paymentId);
+
+    RefundAttemptSnapshot createRefund(
+            UUID paymentId,
+            String idempotencyKey,
+            String providerIdempotencyKey,
+            String reason
+    );
 
     RefundAttemptUpdate recordProviderRefundSucceeded(UUID refundId, PaymentRefundProviderResult providerResult);
 

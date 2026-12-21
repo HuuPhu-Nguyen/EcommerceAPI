@@ -95,7 +95,12 @@ public interface RefundRecordRepository extends JpaRepository<RefundRecord, UUID
             """)
     List<UnknownProviderOutcome> findUnknownOutcomes(Pageable pageable);
 
-    boolean existsByPaymentIdAndStatusNot(UUID paymentId, RefundStatus status);
+    @Query("""
+            select distinct refund.status
+            from RefundRecord refund
+            where refund.payment.id = :paymentId
+            """)
+    List<RefundStatus> findStatusesByPaymentId(@Param("paymentId") UUID paymentId);
 
     Optional<RefundRecord> findByPaymentId(UUID paymentId);
 
