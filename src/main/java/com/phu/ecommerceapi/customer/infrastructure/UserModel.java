@@ -1,17 +1,13 @@
 package com.phu.ecommerceapi.customer.infrastructure;
 
-import com.phu.ecommerceapi.cart.infrastructure.CartModel;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.OneToMany;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.NoArgsConstructor;
-
-import java.util.List;
 
 @Entity
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -27,9 +23,6 @@ public class UserModel {
     private String email;
     private String phone;
     private String address;
-
-    @OneToMany(mappedBy = "owner")
-    private List<CartModel> carts;
 
     public static UserModel reference(long id, String identitySubject) {
         UserModel user = new UserModel();
