@@ -68,10 +68,6 @@ public class CartModel {
         return currency;
     }
 
-    public Money totalMoney() {
-        return Money.of(total, currency);
-    }
-
     public long getVersion() {
         return version;
     }
@@ -141,6 +137,24 @@ public class CartModel {
         return items.stream()
                 .map(item -> item.snapshot(productOf(item, products)))
                 .toList();
+    }
+
+    /**
+     * Returns the total at the catalog's current prices. The stored total only changes when the cart does, so it
+     * is out of date after a price change. A cart with a line in another currency cannot be checked out, and
+     * reports its stored total.
+     */
+    public Money currentTotal(Map<Long, CartProductSnapshot> products) {
+        Currency cartCurrency = Currency.getInstance(currency);
+        Money currentTotal = Money.zero(cartCurrency);
+        for (CartItemModel item : items) {
+            Money lineTotal = item.lineTotal(productOf(item, products));
+            if (!lineTotal.currency().equals(cartCurrency)) {
+                return Money.of(total, currency);
+            }
+            currentTotal = currentTotal.add(lineTotal);
+        }
+        return currentTotal;
     }
 
     private Optional<CartItemModel> findItem(long productId) {

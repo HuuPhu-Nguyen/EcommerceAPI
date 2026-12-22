@@ -73,7 +73,7 @@ public class JpaCartPersistenceAdapter implements CartPersistencePort {
         return new CartSnapshot(
                 cart.getId(),
                 cart.getOwnerId(),
-                cart.totalMoney(),
+                cart.currentTotal(products),
                 cart.getCurrency(),
                 cart.itemSnapshots(products)
         );

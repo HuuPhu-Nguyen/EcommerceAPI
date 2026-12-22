@@ -9,6 +9,7 @@ import com.phu.ecommerceapi.cart.infrastructure.CartRepo;
 import com.phu.ecommerceapi.inventory.infrastructure.InventoryRecord;
 import com.phu.ecommerceapi.inventory.infrastructure.InventoryRepository;
 import com.phu.ecommerceapi.order.infrastructure.CustomerOrderRepository;
+import com.phu.ecommerceapi.shared.domain.Money;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -199,6 +200,36 @@ class CartUseCaseTest {
 
         assertThat(cartRepo.findWithItemsById(cartId).orElseThrow().getItems())
                 .hasSize(1);
+    }
+
+    @Test
+    void cartTotalFollowsAPriceChangeMadeAfterTheItemWasAdded() throws Exception {
+        user("customer@example.com");
+        ProductModel product = product("Repriced Later", 5);
+        long cartId = createCart("customer@example.com");
+
+        mockMvc.perform(post("/cart/{cartId}/items", cartId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "productId": %d,
+                                  "quantity": 2
+                                }
+                                """.formatted(product.getProductId()))
+                        .with(customerJwt("customer@example.com")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(20.00));
+
+        ProductModel savedProduct = productRepo.findById(product.getProductId()).orElseThrow();
+        savedProduct.setPrice(Money.of("12.50", "USD"));
+        productRepo.saveAndFlush(savedProduct);
+
+        mockMvc.perform(get("/cart/{cartId}", cartId)
+                        .with(customerJwt("customer@example.com", "cart:read")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].unitPrice").value(12.50))
+                .andExpect(jsonPath("$.items[0].lineTotal").value(25.00))
+                .andExpect(jsonPath("$.total").value(25.00));
     }
 
     private long createCart(String username) throws Exception {
