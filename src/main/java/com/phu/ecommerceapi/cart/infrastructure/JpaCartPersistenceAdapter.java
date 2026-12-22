@@ -3,10 +3,13 @@ package com.phu.ecommerceapi.cart.infrastructure;
 import com.phu.ecommerceapi.cart.application.CartPersistencePort;
 import com.phu.ecommerceapi.cart.application.CartSnapshot;
 import com.phu.ecommerceapi.cart.application.MutableCart;
+import com.phu.ecommerceapi.catalog.application.CartProductLookupPort;
 import com.phu.ecommerceapi.catalog.application.CartProductSnapshot;
 import com.phu.ecommerceapi.customer.application.CustomerIdentity;
 import org.springframework.stereotype.Component;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -14,20 +17,22 @@ import java.util.function.Function;
 public class JpaCartPersistenceAdapter implements CartPersistencePort {
 
     private final CartRepo cartRepo;
+    private final CartProductLookupPort cartProductLookupPort;
 
-    public JpaCartPersistenceAdapter(CartRepo cartRepo) {
+    public JpaCartPersistenceAdapter(CartRepo cartRepo, CartProductLookupPort cartProductLookupPort) {
         this.cartRepo = cartRepo;
+        this.cartProductLookupPort = cartProductLookupPort;
     }
 
     @Override
     public CartSnapshot create(CustomerIdentity owner) {
-        return toSnapshot(cartRepo.save(new CartModel(owner.id())));
+        return toSnapshot(cartRepo.save(new CartModel(owner.id())), Map.of());
     }
 
     @Override
     public Optional<CartSnapshot> findWithItemsById(long cartId) {
         return cartRepo.findWithItemsById(cartId)
-                .map(this::toSnapshot);
+                .map(cart -> toSnapshot(cart, productsIn(cart)));
     }
 
     @Override
@@ -47,33 +52,46 @@ public class JpaCartPersistenceAdapter implements CartPersistencePort {
 
     private <T> Optional<T> updateCart(Optional<CartModel> foundCart, Function<MutableCart, T> mutation) {
         return foundCart.map(cart -> {
-            T result = mutation.apply(new JpaMutableCart(cart));
+            T result = mutation.apply(new JpaMutableCart(cart, productsIn(cart)));
             cartRepo.save(cart);
             return result;
         });
     }
 
-    private CartSnapshot toSnapshot(CartModel cart) {
+    /**
+     * Returns the catalog's current details for the cart's products, in a map the caller may add to.
+     */
+    private Map<Long, CartProductSnapshot> productsIn(CartModel cart) {
+        Map<Long, CartProductSnapshot> products = new HashMap<>();
+        for (CartProductSnapshot product : cartProductLookupPort.findForCart(cart.productIds())) {
+            products.put(product.id(), product);
+        }
+        return products;
+    }
+
+    private CartSnapshot toSnapshot(CartModel cart, Map<Long, CartProductSnapshot> products) {
         return new CartSnapshot(
                 cart.getId(),
                 cart.getOwnerId(),
                 cart.totalMoney(),
                 cart.getCurrency(),
-                cart.itemSnapshots()
+                cart.itemSnapshots(products)
         );
     }
 
     private final class JpaMutableCart implements MutableCart {
 
         private final CartModel cart;
+        private final Map<Long, CartProductSnapshot> products;
 
-        private JpaMutableCart(CartModel cart) {
+        private JpaMutableCart(CartModel cart, Map<Long, CartProductSnapshot> products) {
             this.cart = cart;
+            this.products = products;
         }
 
         @Override
         public CartSnapshot snapshot() {
-            return toSnapshot(cart);
+            return toSnapshot(cart, products);
         }
 
         @Override
@@ -83,17 +101,19 @@ public class JpaCartPersistenceAdapter implements CartPersistencePort {
 
         @Override
         public void addItem(CartProductSnapshot product, int quantity) {
-            cart.addItem(product, quantity);
+            // A product already in the cart keeps the details loaded with the cart.
+            products.putIfAbsent(product.id(), product);
+            cart.addItem(product, quantity, products);
         }
 
         @Override
         public void updateItemQuantity(CartProductSnapshot product, int quantity) {
-            cart.updateItemQuantity(product, quantity);
+            cart.updateItemQuantity(product.id(), quantity, products);
         }
 
         @Override
         public void removeItem(long productId) {
-            cart.removeItem(productId);
+            cart.removeItem(productId, products);
         }
 
         @Override

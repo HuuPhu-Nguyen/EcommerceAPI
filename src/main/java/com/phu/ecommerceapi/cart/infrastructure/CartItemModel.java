@@ -1,7 +1,7 @@
 package com.phu.ecommerceapi.cart.infrastructure;
 
-import com.phu.ecommerceapi.catalog.infrastructure.ProductModel;
 import com.phu.ecommerceapi.cart.application.CartItemSnapshot;
+import com.phu.ecommerceapi.catalog.application.CartProductSnapshot;
 import com.phu.ecommerceapi.shared.domain.Money;
 import com.phu.ecommerceapi.shared.domain.Quantity;
 import jakarta.persistence.Column;
@@ -22,9 +22,8 @@ public class CartItemModel {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "product_id", nullable = false)
-    private ProductModel productModel;
+    @Column(nullable = false)
+    private long productId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "cart_id", nullable = false)
@@ -36,22 +35,18 @@ public class CartItemModel {
     protected CartItemModel() {
     }
 
-    private CartItemModel(CartModel cart, ProductModel productModel, int quantity) {
+    private CartItemModel(CartModel cart, long productId, int quantity) {
         this.cart = cart;
-        this.productModel = productModel;
+        this.productId = productId;
         setQuantity(quantity);
     }
 
-    public static CartItemModel create(CartModel cart, ProductModel productModel, int quantity) {
-        return new CartItemModel(cart, productModel, quantity);
+    public static CartItemModel create(CartModel cart, long productId, int quantity) {
+        return new CartItemModel(cart, productId, quantity);
     }
 
     public long getId() {
         return id;
-    }
-
-    public ProductModel getProductModel() {
-        return productModel;
     }
 
     public CartModel getCart() {
@@ -70,22 +65,24 @@ public class CartItemModel {
     }
 
     public long getProductId() {
-        return productModel.getProductId();
+        return productId;
     }
 
-    public CartItemSnapshot snapshot() {
-        Money unitPrice = productModel.priceMoney();
+    /**
+     * Describes this line with the product's current name, price and availability from the catalog.
+     */
+    public CartItemSnapshot snapshot(CartProductSnapshot product) {
         return new CartItemSnapshot(
-                productModel.getProductId(),
-                productModel.getName(),
+                productId,
+                product.name(),
                 quantity,
-                unitPrice,
-                lineTotalMoney(),
-                productModel.isActive()
+                product.price(),
+                lineTotal(product),
+                product.active()
         );
     }
 
-    public Money lineTotalMoney() {
-        return productModel.priceMoney().multiply(Quantity.of(quantity));
+    public Money lineTotal(CartProductSnapshot product) {
+        return product.price().multiply(Quantity.of(quantity));
     }
 }

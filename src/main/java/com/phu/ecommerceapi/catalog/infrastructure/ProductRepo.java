@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -44,6 +46,19 @@ public interface ProductRepo extends JpaRepository<ProductModel, Long> {
               and product.active = true
             """)
     Optional<CartProductSnapshot> findActiveCartProductById(@Param("productId") long productId);
+
+    @Query("""
+            select new com.phu.ecommerceapi.catalog.application.CartProductSnapshot(
+                product.productId,
+                product.name,
+                product.price,
+                product.currency,
+                product.active
+            )
+            from ProductModel product
+            where product.productId in :productIds
+            """)
+    List<CartProductSnapshot> findCartProductsByIds(@Param("productIds") Collection<Long> productIds);
 
     @Query("""
             select new com.phu.ecommerceapi.catalog.application.ProductCatalogItem(

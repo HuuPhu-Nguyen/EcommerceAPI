@@ -43,15 +43,6 @@ public class ProductModel {
     @Builder.Default
     private boolean active = true;
 
-    public static ProductModel reference(long productId, String name, Money price, boolean active) {
-        ProductModel product = new ProductModel();
-        product.productId = productId;
-        product.name = name;
-        product.setPrice(price);
-        product.active = active;
-        return product;
-    }
-
     public long getProductId() {
         return productId;
     }

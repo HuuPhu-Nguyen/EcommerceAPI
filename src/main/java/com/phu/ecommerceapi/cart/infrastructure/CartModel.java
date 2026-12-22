@@ -1,6 +1,5 @@
 package com.phu.ecommerceapi.cart.infrastructure;
 
-import com.phu.ecommerceapi.catalog.infrastructure.ProductModel;
 import com.phu.ecommerceapi.cart.application.CartItemSnapshot;
 import com.phu.ecommerceapi.catalog.application.CartProductSnapshot;
 import com.phu.ecommerceapi.shared.api.NotFoundException;
@@ -20,6 +19,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Currency;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Entity
@@ -94,7 +94,11 @@ public class CartModel {
                 .orElse(0);
     }
 
-    public void addItem(CartProductSnapshot product, int quantity) {
+    /**
+     * Adds the product and reprices the cart. {@code products} holds the catalog's current details for every
+     * product in the cart, this one included.
+     */
+    public void addItem(CartProductSnapshot product, int quantity, Map<Long, CartProductSnapshot> products) {
         if (items.isEmpty()) {
             currency = product.price().currency().getCurrencyCode();
         }
@@ -103,38 +107,40 @@ public class CartModel {
             CartItemModel item = existingItem.get();
             item.setQuantity(item.getQuantity() + quantity);
         } else {
-            items.add(CartItemModel.create(this, productReference(product), quantity));
+            items.add(CartItemModel.create(this, product.id(), quantity));
         }
-        recalculateTotal();
+        recalculateTotal(products);
     }
 
-    public void updateItemQuantity(CartProductSnapshot product, int quantity) {
-        CartItemModel item = findItem(product.id())
+    public void updateItemQuantity(long productId, int quantity, Map<Long, CartProductSnapshot> products) {
+        CartItemModel item = findItem(productId)
                 .orElseThrow(() -> new NotFoundException("Cart item not found"));
         item.setQuantity(quantity);
-        recalculateTotal();
+        recalculateTotal(products);
     }
 
-    public void removeItem(long productId) {
+    public void removeItem(long productId, Map<Long, CartProductSnapshot> products) {
         CartItemModel item = findItem(productId)
                 .orElseThrow(() -> new NotFoundException("Cart item not found"));
         items.remove(item);
-        recalculateTotal();
+        recalculateTotal(products);
     }
 
     public void clear() {
         items.clear();
-        recalculateTotal();
+        recalculateTotal(Map.of());
     }
 
-    public List<CartItemSnapshot> itemSnapshots() {
+    public List<Long> productIds() {
         return items.stream()
-                .map(CartItemModel::snapshot)
+                .map(CartItemModel::getProductId)
                 .toList();
     }
 
-    private ProductModel productReference(CartProductSnapshot product) {
-        return ProductModel.reference(product.id(), product.name(), product.price(), product.active());
+    public List<CartItemSnapshot> itemSnapshots(Map<Long, CartProductSnapshot> products) {
+        return items.stream()
+                .map(item -> item.snapshot(productOf(item, products)))
+                .toList();
     }
 
     private Optional<CartItemModel> findItem(long productId) {
@@ -143,11 +149,19 @@ public class CartModel {
                 .findFirst();
     }
 
-    private void recalculateTotal() {
+    private void recalculateTotal(Map<Long, CartProductSnapshot> products) {
         Money totalMoney = Money.zero(Currency.getInstance(currency));
         for (CartItemModel item : items) {
-            totalMoney = totalMoney.add(item.lineTotalMoney());
+            totalMoney = totalMoney.add(item.lineTotal(productOf(item, products)));
         }
         total = totalMoney.amount();
+    }
+
+    private static CartProductSnapshot productOf(CartItemModel item, Map<Long, CartProductSnapshot> products) {
+        CartProductSnapshot product = products.get(item.getProductId());
+        if (product == null) {
+            throw new IllegalStateException("No catalog details for product " + item.getProductId());
+        }
+        return product;
     }
 }
