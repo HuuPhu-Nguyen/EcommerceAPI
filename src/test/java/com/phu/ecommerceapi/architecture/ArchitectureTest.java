@@ -232,6 +232,26 @@ class ArchitectureTest {
                 .check(CLASSES);
     }
 
+    // A module uses another module's data only through that module's application package, never its database code.
+    // The rules above already keep api, application and domain code out of every infrastructure package.
+    // Reconciliation's read-only repositories are the exception: comparing payments with the ledger needs their tables.
+    @Test
+    void modulesMustNotUseEachOthersInfrastructure() {
+        slices()
+                .matching("com.phu.ecommerceapi.(*).infrastructure..")
+                .should()
+                .notDependOnEachOther()
+                .ignoreDependency(
+                        "com.phu.ecommerceapi.reconciliation.infrastructure.PaymentReconciliationRepository",
+                        "com.phu.ecommerceapi.payment.infrastructure.PaymentRecord"
+                )
+                .ignoreDependency(
+                        "com.phu.ecommerceapi.reconciliation.infrastructure.LedgerReconciliationRepository",
+                        "com.phu.ecommerceapi.ledger.infrastructure.LedgerTransactionRecord"
+                )
+                .check(CLASSES);
+    }
+
     private ArchCondition<JavaMethod> notReturnPersistenceType() {
         return new ArchCondition<>("not return JPA entities or infrastructure records directly") {
             @Override
