@@ -183,5 +183,3 @@ docker build -t ecommerce-api:local .
 gitleaks detect --source . --redact
 trivy image ecommerce-api:local
 ```
-
-An OWASP Dependency-Check profile is also available with `.\mvnw.cmd -B -ntp -Pdependency-scan -DskipTests "-DnvdApiKey=$env:NVD_API_KEY" verify`. It requires an NVD API key and a bootstrapped vulnerability database.

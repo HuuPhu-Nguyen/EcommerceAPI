@@ -24,8 +24,6 @@
         <java.version>21</java.version>
         <archunit.version>1.4.2</archunit.version>
         <checkstyle.version>10.26.1</checkstyle.version>
-        <dependency-check-maven.version>12.2.2</dependency-check-maven.version>
-        <nvdApiKey></nvdApiKey>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <jacoco.minimum.line.coverage>0.80</jacoco.minimum.line.coverage>
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
@@ -297,64 +295,5 @@
             </plugin>
         </plugins>
     </build>
-
-    <profiles>
-        <profile>
-            <id>dependency-scan</id>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-enforcer-plugin</artifactId>
-                        <version>${maven-enforcer-plugin.version}</version>
-                        <executions>
-                            <execution>
-                                <id>require-nvd-api-key-for-dependency-scan</id>
-                                <phase>validate</phase>
-                                <goals>
-                                    <goal>enforce</goal>
-                                </goals>
-                                <configuration>
-                                    <rules>
-                                        <requireProperty>
-                                            <property>nvdApiKey</property>
-                                            <regex>.+</regex>
-                                            <message>NVD_API_KEY is required for the dependency-scan profile. Pass -DnvdApiKey=&lt;key&gt; or set the GitHub Actions NVD_API_KEY secret.</message>
-                                            <regexMessage>NVD_API_KEY is required for reproducible OWASP Dependency-Check runs. Pass -DnvdApiKey=&lt;key&gt; or set the GitHub Actions NVD_API_KEY secret.</regexMessage>
-                                        </requireProperty>
-                                    </rules>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                    <plugin>
-                        <groupId>org.owasp</groupId>
-                        <artifactId>dependency-check-maven</artifactId>
-                        <version>${dependency-check-maven.version}</version>
-                        <configuration>
-                            <assemblyAnalyzerEnabled>false</assemblyAnalyzerEnabled>
-                            <dataDirectory>${user.home}/.dependency-check</dataDirectory>
-                            <failBuildOnCVSS>7.0</failBuildOnCVSS>
-                            <nvdApiKey>${nvdApiKey}</nvdApiKey>
-                            <formats>
-                                <format>HTML</format>
-                                <format>JSON</format>
-                            </formats>
-                            <outputDirectory>${project.build.directory}/dependency-check-report</outputDirectory>
-                        </configuration>
-                        <executions>
-                            <execution>
-                                <id>dependency-vulnerability-scan</id>
-                                <phase>verify</phase>
-                                <goals>
-                                    <goal>check</goal>
-                                </goals>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-    </profiles>
 
 </project>
