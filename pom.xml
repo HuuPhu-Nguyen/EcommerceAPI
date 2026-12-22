@@ -28,7 +28,7 @@
         <jacoco.minimum.line.coverage>0.80</jacoco.minimum.line.coverage>
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
         <springdoc-openapi.version>3.3.0</springdoc-openapi.version>
-        <stripe-java.version>33.1.0</stripe-java.version>
+        <stripe-java.version>35.0.0</stripe-java.version>
     </properties>
     <dependencies>
 
