@@ -1,6 +1,5 @@
 package com.phu.ecommerceapi.order.infrastructure;
 
-import com.phu.ecommerceapi.customer.infrastructure.UserModel;
 import com.phu.ecommerceapi.cart.application.CartCheckoutStatusPort;
 import com.phu.ecommerceapi.cart.application.CartItemSnapshot;
 import com.phu.ecommerceapi.cart.application.CartSnapshot;
@@ -31,7 +30,7 @@ public class JpaCheckoutOrderStoreAdapter implements CheckoutOrderStorePort, Car
     @Override
     public CheckoutOrderSnapshot createPendingPayment(CartSnapshot cart) {
         CustomerOrderRecord order = CustomerOrderRecord.pendingPayment(
-                UserModel.reference(cart.ownerId(), cart.ownerIdentitySubject()),
+                cart.ownerId(),
                 cart.id(),
                 cart.currency()
         );

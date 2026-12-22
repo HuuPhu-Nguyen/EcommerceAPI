@@ -24,13 +24,6 @@ public class UserModel {
     private String phone;
     private String address;
 
-    public static UserModel reference(long id, String identitySubject) {
-        UserModel user = new UserModel();
-        user.id = id;
-        user.identitySubject = identitySubject;
-        return user;
-    }
-
     public long getId() {
         return id;
     }

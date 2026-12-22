@@ -854,7 +854,7 @@ class ProviderWebhookHandlingTest {
 
     private PaymentFixture pendingPayment(String username, String providerCode) throws Exception {
         UUID orderId = pendingOrder(username);
-        CustomerOrderRecord order = orderRepository.findWithCustomerById(orderId).orElseThrow();
+        CustomerOrderRecord order = orderRepository.findById(orderId).orElseThrow();
         String idempotencyKey = "pending-webhook-payment-" + UUID.randomUUID();
         PaymentRecord payment = paymentRepository.saveAndFlush(PaymentRecord.pending(
                 paymentOrder(order),

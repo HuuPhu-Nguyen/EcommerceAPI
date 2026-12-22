@@ -16,14 +16,6 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrderReco
 
     boolean existsByCartId(long cartId);
 
-    @Query("""
-            select customerOrder
-            from CustomerOrderRecord customerOrder
-            join fetch customerOrder.customer
-            where customerOrder.id = :orderId
-            """)
-    Optional<CustomerOrderRecord> findWithCustomerById(@Param("orderId") UUID orderId);
-
     @Query(
             value = """
                     select id
@@ -37,7 +29,7 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrderReco
 
     @Query("""
             select new com.phu.ecommerceapi.order.application.ReservedOrderItem(
-                item.product.productId,
+                item.productId,
                 item.quantity
             )
             from OrderItemRecord item
@@ -63,13 +55,13 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrderReco
                         customerOrder.createdAt
                     )
                     from CustomerOrderRecord customerOrder
-                    where customerOrder.customer.id = :customerId
+                    where customerOrder.customerId = :customerId
                     order by customerOrder.createdAt desc, customerOrder.id desc
                     """,
             countQuery = """
                     select count(customerOrder)
                     from CustomerOrderRecord customerOrder
-                    where customerOrder.customer.id = :customerId
+                    where customerOrder.customerId = :customerId
                     """
     )
     Page<OrderSummaryResponse> findSummariesByCustomerId(@Param("customerId") long customerId, Pageable pageable);

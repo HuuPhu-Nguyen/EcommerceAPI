@@ -5,6 +5,7 @@ import com.phu.ecommerceapi.audit.application.AuditEventRecorder;
 import com.phu.ecommerceapi.cart.application.CartItemSnapshot;
 import com.phu.ecommerceapi.cart.application.CartPersistencePort;
 import com.phu.ecommerceapi.cart.application.CartSnapshot;
+import com.phu.ecommerceapi.customer.application.CustomerIdentityLookupPort;
 import com.phu.ecommerceapi.identity.application.CurrentUser;
 import com.phu.ecommerceapi.order.application.CheckoutOrderItemSnapshot;
 import com.phu.ecommerceapi.order.application.CheckoutOrderSnapshot;
@@ -28,6 +29,7 @@ public class CheckoutService {
     private static final String ORDER_RESOURCE_TYPE = "ORDER";
 
     private final CartPersistencePort cartPersistencePort;
+    private final CustomerIdentityLookupPort customerIdentityLookupPort;
     private final CheckoutInventoryReservationPort inventoryReservationPort;
     private final CheckoutOrderStorePort checkoutOrderStorePort;
     private final PaymentProviderAvailabilityService paymentProviderAvailabilityService;
@@ -36,6 +38,7 @@ public class CheckoutService {
 
     public CheckoutService(
             CartPersistencePort cartPersistencePort,
+            CustomerIdentityLookupPort customerIdentityLookupPort,
             CheckoutInventoryReservationPort inventoryReservationPort,
             CheckoutOrderStorePort checkoutOrderStorePort,
             PaymentProviderAvailabilityService paymentProviderAvailabilityService,
@@ -43,6 +46,7 @@ public class CheckoutService {
             BusinessMetrics businessMetrics
     ) {
         this.cartPersistencePort = cartPersistencePort;
+        this.customerIdentityLookupPort = customerIdentityLookupPort;
         this.inventoryReservationPort = inventoryReservationPort;
         this.checkoutOrderStorePort = checkoutOrderStorePort;
         this.paymentProviderAvailabilityService = paymentProviderAvailabilityService;
@@ -102,7 +106,11 @@ public class CheckoutService {
     }
 
     private void assertCartOwner(CartSnapshot cart, CurrentUser currentUser) {
-        if (currentUser == null || !cart.belongsToIdentitySubject(currentUser.subject())) {
+        boolean ownsCart = currentUser != null && customerIdentityLookupPort
+                .findByIdentitySubject(currentUser.subject())
+                .filter(customer -> cart.belongsTo(customer.id()))
+                .isPresent();
+        if (!ownsCart) {
             throw new AccessDeniedException("Cart does not belong to current user");
         }
     }

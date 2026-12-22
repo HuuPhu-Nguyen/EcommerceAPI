@@ -101,7 +101,7 @@ class JpaPaymentOrderAdapterTest {
                 .firstName("Payment")
                 .lastName("Order")
                 .build());
-        CartModel cart = cartRepo.save(new CartModel(customer));
-        return orderRepository.save(CustomerOrderRecord.pendingPayment(customer, cart.getId(), "USD")).getId();
+        CartModel cart = cartRepo.save(new CartModel(customer.getId()));
+        return orderRepository.save(CustomerOrderRecord.pendingPayment(customer.getId(), cart.getId(), "USD")).getId();
     }
 }

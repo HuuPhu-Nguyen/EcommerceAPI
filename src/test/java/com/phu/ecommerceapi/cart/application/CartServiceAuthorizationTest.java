@@ -1,6 +1,7 @@
 package com.phu.ecommerceapi.cart.application;
 
 import com.phu.ecommerceapi.catalog.application.CartProductLookupPort;
+import com.phu.ecommerceapi.customer.application.CustomerIdentity;
 import com.phu.ecommerceapi.customer.application.CustomerIdentityLookupPort;
 import com.phu.ecommerceapi.identity.application.CurrentUser;
 import com.phu.ecommerceapi.inventory.application.InventoryReservationService;
@@ -52,8 +53,10 @@ class CartServiceAuthorizationTest {
 
     @Test
     void ownerCanReadCartItems() {
-        CartSnapshot cart = cartOwnedBy("subject-1");
+        CartSnapshot cart = cartOwnedBy(100L);
         when(cartPersistencePort.findWithItemsById(10L)).thenReturn(Optional.of(cart));
+        when(customerIdentityLookupPort.findByIdentitySubject("subject-1"))
+                .thenReturn(Optional.of(new CustomerIdentity(100L, "subject-1")));
 
         assertThat(cartService.getCartItems(10L, currentUser("customer@example.com")).isEmpty())
                 .isTrue();
@@ -61,8 +64,10 @@ class CartServiceAuthorizationTest {
 
     @Test
     void crossCustomerCartReadIsDenied() {
-        CartSnapshot cart = cartOwnedBy("owner-subject");
+        CartSnapshot cart = cartOwnedBy(200L);
         when(cartPersistencePort.findWithItemsById(10L)).thenReturn(Optional.of(cart));
+        when(customerIdentityLookupPort.findByIdentitySubject("subject-1"))
+                .thenReturn(Optional.of(new CustomerIdentity(100L, "subject-1")));
 
         assertThatThrownBy(() -> cartService.getCartItems(10L, currentUser("attacker@example.com")))
                 .isInstanceOf(AccessDeniedException.class)
@@ -71,19 +76,31 @@ class CartServiceAuthorizationTest {
 
     @Test
     void matchingUsernameAndEmailDoNotGrantOwnershipWhenSubjectDiffers() {
-        CartSnapshot cart = cartOwnedBy("owner-subject");
+        CartSnapshot cart = cartOwnedBy(200L);
         when(cartPersistencePort.findWithItemsById(10L)).thenReturn(Optional.of(cart));
+        when(customerIdentityLookupPort.findByIdentitySubject("subject-1"))
+                .thenReturn(Optional.of(new CustomerIdentity(100L, "subject-1")));
 
         assertThatThrownBy(() -> cartService.getCartItems(10L, currentUser("customer@example.com")))
                 .isInstanceOf(AccessDeniedException.class)
                 .hasMessage("Cart does not belong to current user");
     }
 
-    private CartSnapshot cartOwnedBy(String identitySubject) {
+    @Test
+    void callerWithoutCustomerProfileCannotReadCart() {
+        CartSnapshot cart = cartOwnedBy(100L);
+        when(cartPersistencePort.findWithItemsById(10L)).thenReturn(Optional.of(cart));
+        when(customerIdentityLookupPort.findByIdentitySubject("subject-1")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> cartService.getCartItems(10L, currentUser("customer@example.com")))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("Cart does not belong to current user");
+    }
+
+    private CartSnapshot cartOwnedBy(long customerId) {
         return new CartSnapshot(
                 10L,
-                100L,
-                identitySubject,
+                customerId,
                 Money.of("0.00", "USD"),
                 "USD",
                 java.util.List.of()

@@ -274,7 +274,7 @@ class SecurityAuthorizationIntegrationTest {
     @Test
     void cartOwnershipUsesDurableSubjectInsteadOfUsernameOrEmailClaims() throws Exception {
         UserModel owner = userRepo.save(user("owner-subject", "shared-security@example.com"));
-        CartModel cart = cartRepo.save(new CartModel(owner));
+        CartModel cart = cartRepo.save(new CartModel(owner.getId()));
 
         mockMvc.perform(get("/cart/{cartId}", cart.getId())
                         .with(jwt()

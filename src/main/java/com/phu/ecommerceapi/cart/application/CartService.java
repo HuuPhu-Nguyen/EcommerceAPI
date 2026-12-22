@@ -133,7 +133,11 @@ public class CartService {
     }
 
     private void assertCartOwner(CartSnapshot cart, CurrentUser currentUser) {
-        if (currentUser == null || !cart.belongsToIdentitySubject(currentUser.subject())) {
+        boolean ownsCart = currentUser != null && customerIdentityLookupPort
+                .findByIdentitySubject(currentUser.subject())
+                .filter(customer -> cart.belongsTo(customer.id()))
+                .isPresent();
+        if (!ownsCart) {
             throw new AccessDeniedException("Cart does not belong to current user");
         }
     }

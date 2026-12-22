@@ -1,6 +1,5 @@
 package com.phu.ecommerceapi.order.infrastructure;
 
-import com.phu.ecommerceapi.catalog.infrastructure.ProductModel;
 import com.phu.ecommerceapi.shared.domain.Money;
 import com.phu.ecommerceapi.shared.domain.Quantity;
 import jakarta.persistence.Column;
@@ -28,9 +27,8 @@ public class OrderItemRecord {
     @JoinColumn(name = "order_id", nullable = false)
     private CustomerOrderRecord order;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "product_id", nullable = false)
-    private ProductModel product;
+    @Column(nullable = false)
+    private long productId;
 
     @Column(nullable = false)
     private String productName;
@@ -47,10 +45,6 @@ public class OrderItemRecord {
     protected OrderItemRecord() {
     }
 
-    private OrderItemRecord(CustomerOrderRecord order, ProductModel product, int quantity, Money unitPrice) {
-        this(order, product.getProductId(), product.getName(), quantity, unitPrice);
-    }
-
     private OrderItemRecord(
             CustomerOrderRecord order,
             long productId,
@@ -62,21 +56,12 @@ public class OrderItemRecord {
             throw new IllegalArgumentException("Order item quantity must be positive");
         }
         this.order = Objects.requireNonNull(order, "order is required");
+        this.productId = productId;
         this.productName = Objects.requireNonNull(productName, "product name is required");
         this.quantity = quantity;
         Money requiredUnitPrice = Objects.requireNonNull(unitPrice, "unit price is required");
-        this.product = ProductModel.reference(productId, productName, requiredUnitPrice, true);
         this.unitPriceAmount = requiredUnitPrice.amount();
         this.lineTotalAmount = requiredUnitPrice.multiply(Quantity.of(quantity)).amount();
-    }
-
-    public static OrderItemRecord create(
-            CustomerOrderRecord order,
-            ProductModel product,
-            int quantity,
-            Money unitPrice
-    ) {
-        return new OrderItemRecord(order, product, quantity, unitPrice);
     }
 
     public static OrderItemRecord create(
@@ -98,11 +83,7 @@ public class OrderItemRecord {
     }
 
     public long getProductId() {
-        return product.getProductId();
-    }
-
-    public ProductModel getProduct() {
-        return product;
+        return productId;
     }
 
     public String getProductName() {

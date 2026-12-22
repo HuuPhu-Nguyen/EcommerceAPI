@@ -356,7 +356,7 @@ class CreatePaymentUseCaseTest {
     void pendingAttemptBlocksAnotherAttemptForSameOrder() throws Exception {
         String username = "payment-pending-blocks@example.com";
         UUID orderId = pendingOrder(username);
-        CustomerOrderRecord order = orderRepository.findWithCustomerById(orderId).orElseThrow();
+        CustomerOrderRecord order = orderRepository.findById(orderId).orElseThrow();
         String providerIdempotencyKey = "payment:fake:%d:%s:seed-pending".formatted(
                 order.getCustomerId(),
                 orderId
@@ -543,10 +543,10 @@ class CreatePaymentUseCaseTest {
             String currency
     ) {
         UserModel customer = user(username);
-        CartModel cart = cartRepo.save(new CartModel(customer));
+        CartModel cart = cartRepo.save(new CartModel(customer.getId()));
         ProductModel product = product(productName, 10, price, currency);
-        CustomerOrderRecord order = CustomerOrderRecord.pendingPayment(customer, cart.getId(), currency);
-        order.addItem(product, 1, product.priceMoney());
+        CustomerOrderRecord order = CustomerOrderRecord.pendingPayment(customer.getId(), cart.getId(), currency);
+        order.addItem(product.getProductId(), product.getName(), 1, product.priceMoney());
         return orderRepository.save(order).getId();
     }
 

@@ -1,9 +1,5 @@
 package com.phu.ecommerceapi.order.infrastructure;
 
-import com.phu.ecommerceapi.catalog.infrastructure.ProductModel;
-import com.phu.ecommerceapi.customer.infrastructure.UserModel;
-import com.phu.ecommerceapi.cart.infrastructure.CartItemModel;
-import com.phu.ecommerceapi.cart.infrastructure.CartModel;
 import com.phu.ecommerceapi.order.domain.OrderStateMachine;
 import com.phu.ecommerceapi.order.domain.OrderStatus;
 import com.phu.ecommerceapi.shared.domain.Money;
@@ -13,10 +9,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
@@ -38,9 +31,8 @@ public class CustomerOrderRecord {
     @Column(columnDefinition = "uuid")
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "customer_id", nullable = false)
-    private UserModel customer;
+    @Column(nullable = false)
+    private long customerId;
 
     @Column(nullable = false)
     private long cartId;
@@ -68,9 +60,9 @@ public class CustomerOrderRecord {
     protected CustomerOrderRecord() {
     }
 
-    private CustomerOrderRecord(UserModel customer, long cartId, String currency) {
+    private CustomerOrderRecord(long customerId, long cartId, String currency) {
         this.id = UUID.randomUUID();
-        this.customer = Objects.requireNonNull(customer, "order customer is required");
+        this.customerId = customerId;
         this.cartId = cartId;
         this.status = OrderStatus.PENDING_PAYMENT;
         this.totalAmount = BigDecimal.ZERO.setScale(2);
@@ -78,23 +70,8 @@ public class CustomerOrderRecord {
         this.createdAt = OffsetDateTime.now();
     }
 
-    public static CustomerOrderRecord pendingPayment(UserModel customer, long cartId, String currency) {
-        return new CustomerOrderRecord(customer, cartId, currency);
-    }
-
-    public static CustomerOrderRecord pendingPayment(CartModel cart) {
-        return new CustomerOrderRecord(cart.getOwner(), cart.getId(), cart.getCurrency());
-    }
-
-    public void addItem(ProductModel product, int quantity, Money unitPrice) {
-        addItem(product.getProductId(), product.getName(), quantity, unitPrice);
-    }
-
-    public void addItemsFromCart(CartModel cart) {
-        for (CartItemModel item : cart.getItems()) {
-            ProductModel product = item.getProductModel();
-            addItem(product, item.getQuantity(), product.priceMoney());
-        }
+    public static CustomerOrderRecord pendingPayment(long customerId, long cartId, String currency) {
+        return new CustomerOrderRecord(customerId, cartId, currency);
     }
 
     public void addItem(long productId, String productName, int quantity, Money unitPrice) {
@@ -134,12 +111,8 @@ public class CustomerOrderRecord {
         return id;
     }
 
-    public UserModel getCustomer() {
-        return customer;
-    }
-
     public long getCustomerId() {
-        return customer.getId();
+        return customerId;
     }
 
     public long getCartId() {

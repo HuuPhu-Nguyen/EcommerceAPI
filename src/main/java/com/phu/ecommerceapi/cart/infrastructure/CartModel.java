@@ -1,21 +1,16 @@
 package com.phu.ecommerceapi.cart.infrastructure;
 
 import com.phu.ecommerceapi.catalog.infrastructure.ProductModel;
-import com.phu.ecommerceapi.customer.infrastructure.UserModel;
 import com.phu.ecommerceapi.cart.application.CartItemSnapshot;
 import com.phu.ecommerceapi.catalog.application.CartProductSnapshot;
-import com.phu.ecommerceapi.customer.application.CustomerIdentity;
 import com.phu.ecommerceapi.shared.api.NotFoundException;
 import com.phu.ecommerceapi.shared.domain.Money;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
@@ -25,7 +20,6 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Currency;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
 @Entity
@@ -52,20 +46,14 @@ public class CartModel {
     @OneToMany(mappedBy = "cart", orphanRemoval = true, cascade = CascadeType.ALL)
     private List<CartItemModel> items = new ArrayList<>();
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "owner_id", nullable = false)
-    private UserModel owner;
+    @Column(nullable = false)
+    private long ownerId;
 
     protected CartModel() {
     }
 
-    public CartModel(UserModel owner) {
-        this.owner = Objects.requireNonNull(owner, "cart owner is required");
-    }
-
-    public CartModel(CustomerIdentity owner) {
-        Objects.requireNonNull(owner, "cart owner is required");
-        this.owner = UserModel.reference(owner.id(), owner.identitySubject());
+    public CartModel(long ownerId) {
+        this.ownerId = ownerId;
     }
 
     public long getId() {
@@ -92,12 +80,8 @@ public class CartModel {
         return items;
     }
 
-    public UserModel getOwner() {
-        return owner;
-    }
-
-    public boolean belongsToIdentitySubject(String identitySubject) {
-        return owner != null && Objects.equals(owner.getIdentitySubject(), identitySubject);
+    public long getOwnerId() {
+        return ownerId;
     }
 
     public boolean isEmpty() {

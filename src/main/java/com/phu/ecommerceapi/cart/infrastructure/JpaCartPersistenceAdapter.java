@@ -21,7 +21,7 @@ public class JpaCartPersistenceAdapter implements CartPersistencePort {
 
     @Override
     public CartSnapshot create(CustomerIdentity owner) {
-        return toSnapshot(cartRepo.save(new CartModel(owner)));
+        return toSnapshot(cartRepo.save(new CartModel(owner.id())));
     }
 
     @Override
@@ -56,8 +56,7 @@ public class JpaCartPersistenceAdapter implements CartPersistencePort {
     private CartSnapshot toSnapshot(CartModel cart) {
         return new CartSnapshot(
                 cart.getId(),
-                cart.getOwner().getId(),
-                cart.getOwner().getIdentitySubject(),
+                cart.getOwnerId(),
                 cart.totalMoney(),
                 cart.getCurrency(),
                 cart.itemSnapshots()

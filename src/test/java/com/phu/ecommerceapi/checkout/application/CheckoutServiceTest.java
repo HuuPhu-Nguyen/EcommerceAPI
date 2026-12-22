@@ -7,6 +7,7 @@ import com.phu.ecommerceapi.cart.application.CartPersistencePort;
 import com.phu.ecommerceapi.cart.application.CartSnapshot;
 import com.phu.ecommerceapi.cart.application.MutableCart;
 import com.phu.ecommerceapi.catalog.application.CartProductSnapshot;
+import com.phu.ecommerceapi.customer.application.CustomerIdentity;
 import com.phu.ecommerceapi.identity.application.CurrentUser;
 import com.phu.ecommerceapi.order.application.CheckoutOrderItemSnapshot;
 import com.phu.ecommerceapi.order.application.CheckoutOrderSnapshot;
@@ -62,6 +63,7 @@ class CheckoutServiceTest {
         checkoutOrderStorePort = new FakeCheckoutOrderStorePort();
         checkoutService = new CheckoutService(
                 cartPersistencePort,
+                subject -> Optional.of(new CustomerIdentity(100L, subject)),
                 inventoryReservationPort,
                 checkoutOrderStorePort,
                 paymentProviderAvailabilityService,
@@ -108,7 +110,6 @@ class CheckoutServiceTest {
         useCart(new CartSnapshot(
                 10L,
                 100L,
-                "subject-1",
                 Money.of("30.00", "USD"),
                 "USD",
                 List.of(
@@ -132,7 +133,6 @@ class CheckoutServiceTest {
         return new CartSnapshot(
                 10L,
                 100L,
-                "subject-1",
                 Money.of("20.00", "USD"),
                 "USD",
                 List.of(new CartItemSnapshot(200L, "Keyboard", 2, unitPrice, unitPrice.multiply(

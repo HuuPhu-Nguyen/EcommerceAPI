@@ -170,9 +170,9 @@ class OrderLookupTest {
     }
 
     private UUID order(UserModel customer, ProductModel product, int quantity) {
-        CartModel cart = cartRepo.save(new CartModel(customer));
-        CustomerOrderRecord order = CustomerOrderRecord.pendingPayment(customer, cart.getId(), "USD");
-        order.addItem(product, quantity, product.priceMoney());
+        CartModel cart = cartRepo.save(new CartModel(customer.getId()));
+        CustomerOrderRecord order = CustomerOrderRecord.pendingPayment(customer.getId(), cart.getId(), "USD");
+        order.addItem(product.getProductId(), product.getName(), quantity, product.priceMoney());
         return orderRepository.save(order).getId();
     }
 
