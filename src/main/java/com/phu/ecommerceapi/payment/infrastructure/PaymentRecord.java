@@ -1,6 +1,6 @@
 package com.phu.ecommerceapi.payment.infrastructure;
 
-import com.phu.ecommerceapi.order.infrastructure.CustomerOrderRecord;
+import com.phu.ecommerceapi.order.application.PaymentOrderSnapshot;
 import com.phu.ecommerceapi.payment.application.PaymentProviderResult;
 import com.phu.ecommerceapi.payment.domain.PaymentStateMachine;
 import com.phu.ecommerceapi.payment.domain.PaymentStatus;
@@ -8,10 +8,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
@@ -29,9 +26,8 @@ public class PaymentRecord {
     @Column(columnDefinition = "uuid")
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "order_id", nullable = false)
-    private CustomerOrderRecord order;
+    @Column(nullable = false, columnDefinition = "uuid")
+    private UUID orderId;
 
     @Column(nullable = false)
     private long customerId;
@@ -79,16 +75,16 @@ public class PaymentRecord {
     }
 
     private PaymentRecord(
-            CustomerOrderRecord order,
+            PaymentOrderSnapshot order,
             String idempotencyKey,
             String providerCode,
             String providerIdempotencyKey
     ) {
         this.id = UUID.randomUUID();
-        this.order = Objects.requireNonNull(order, "payment order is required");
-        this.customerId = order.getCustomer().getId();
-        this.amount = Objects.requireNonNull(order.getTotalAmount(), "payment amount is required");
-        this.currency = Objects.requireNonNull(order.getCurrency(), "payment currency is required");
+        this.orderId = Objects.requireNonNull(order, "payment order is required").id();
+        this.customerId = order.customerId();
+        this.amount = Objects.requireNonNull(order.totalAmount(), "payment amount is required");
+        this.currency = Objects.requireNonNull(order.currency(), "payment currency is required");
         this.status = PaymentStatus.PENDING;
         this.providerCode = normalizeProviderCode(providerCode);
         this.providerIdempotencyKey = requireText(providerIdempotencyKey, "provider idempotency key");
@@ -97,7 +93,7 @@ public class PaymentRecord {
     }
 
     public static PaymentRecord pending(
-            CustomerOrderRecord order,
+            PaymentOrderSnapshot order,
             String idempotencyKey,
             String providerCode,
             String providerIdempotencyKey
@@ -182,8 +178,8 @@ public class PaymentRecord {
         return id;
     }
 
-    public CustomerOrderRecord getOrder() {
-        return order;
+    public UUID getOrderId() {
+        return orderId;
     }
 
     public long getCustomerId() {

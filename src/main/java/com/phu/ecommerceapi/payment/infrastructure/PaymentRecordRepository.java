@@ -24,7 +24,7 @@ public interface PaymentRecordRepository extends JpaRepository<PaymentRecord, UU
     @Query("""
             select distinct payment.status
             from PaymentRecord payment
-            where payment.order.id = :orderId
+            where payment.orderId = :orderId
             """)
     List<PaymentStatus> findStatusesByOrderId(@Param("orderId") UUID orderId);
 
@@ -38,7 +38,7 @@ public interface PaymentRecordRepository extends JpaRepository<PaymentRecord, UU
               and not exists (
                 select payment.id
                 from PaymentRecord payment
-                where payment.order = customerOrder
+                where payment.orderId = customerOrder.id
                   and payment.status <> com.phu.ecommerceapi.payment.domain.PaymentStatus.FAILED
               )
             order by customerOrder.createdAt asc
@@ -76,15 +76,6 @@ public interface PaymentRecordRepository extends JpaRepository<PaymentRecord, UU
             @Param("providerCode") String providerCode,
             @Param("providerPaymentId") String providerPaymentId
     );
-
-    @Query("""
-            select payment
-            from PaymentRecord payment
-            join fetch payment.order customerOrder
-            join fetch customerOrder.customer
-            where payment.id = :paymentId
-            """)
-    Optional<PaymentRecord> findWithOrderById(@Param("paymentId") UUID paymentId);
 
     @Query("""
             select new com.phu.ecommerceapi.payment.application.PaymentWebhookAttempt(

@@ -496,7 +496,7 @@ class StripeUnclearOutcomeTest {
 
     private List<PaymentStatus> statusesOfPayments(PlacedOrder order) {
         return paymentRepository.findAll().stream()
-                .filter(payment -> payment.getOrder().getId().equals(order.id()))
+                .filter(payment -> payment.getOrderId().equals(order.id()))
                 .map(PaymentRecord::getStatus)
                 .toList();
     }

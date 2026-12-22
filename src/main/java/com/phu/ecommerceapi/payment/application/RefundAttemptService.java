@@ -6,6 +6,7 @@ import com.phu.ecommerceapi.identity.application.CurrentUser;
 import com.phu.ecommerceapi.ledger.application.PaymentLedgerPostingPort;
 import com.phu.ecommerceapi.ledger.application.RefundLedgerPostingCommand;
 import com.phu.ecommerceapi.order.application.OrderStockReleaseService;
+import com.phu.ecommerceapi.order.application.PaymentOrderPort;
 import com.phu.ecommerceapi.payment.domain.PaymentForRefund;
 import com.phu.ecommerceapi.payment.domain.RefundRefusal;
 import com.phu.ecommerceapi.shared.api.ConflictException;
@@ -25,6 +26,7 @@ public class RefundAttemptService {
     private static final String REFUND_RESOURCE_TYPE = "REFUND";
 
     private final RefundAttemptPersistencePort refundAttempts;
+    private final PaymentOrderPort orders;
     private final ProviderOutcomePersistenceService providerOutcomePersistenceService;
     private final PaymentLedgerPostingPort ledgerPostingPort;
     private final OrderStockReleaseService orderStockReleaseService;
@@ -33,6 +35,7 @@ public class RefundAttemptService {
 
     public RefundAttemptService(
             RefundAttemptPersistencePort refundAttempts,
+            PaymentOrderPort orders,
             ProviderOutcomePersistenceService providerOutcomePersistenceService,
             PaymentLedgerPostingPort ledgerPostingPort,
             OrderStockReleaseService orderStockReleaseService,
@@ -40,6 +43,7 @@ public class RefundAttemptService {
             BusinessMetrics businessMetrics
     ) {
         this.refundAttempts = refundAttempts;
+        this.orders = orders;
         this.providerOutcomePersistenceService = providerOutcomePersistenceService;
         this.ledgerPostingPort = ledgerPostingPort;
         this.orderStockReleaseService = orderStockReleaseService;
@@ -136,6 +140,7 @@ public class RefundAttemptService {
             return toResponse(update.attempt());
         }
         RefundAttemptView refund = update.attempt();
+        orders.markRefunded(refund.orderId());
         ledgerPostingPort.postRefundSucceeded(new RefundLedgerPostingCommand(
                 refund.refundId(),
                 refund.paymentId(),

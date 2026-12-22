@@ -13,6 +13,7 @@ import com.phu.ecommerceapi.inventory.infrastructure.InventoryRepository;
 import com.phu.ecommerceapi.ledger.domain.LedgerTransactionType;
 import com.phu.ecommerceapi.ledger.infrastructure.LedgerTransactionRecord;
 import com.phu.ecommerceapi.ledger.infrastructure.LedgerTransactionRepository;
+import com.phu.ecommerceapi.order.application.PaymentOrderSnapshot;
 import com.phu.ecommerceapi.order.domain.OrderStatus;
 import com.phu.ecommerceapi.order.infrastructure.CustomerOrderRecord;
 import com.phu.ecommerceapi.order.infrastructure.CustomerOrderRepository;
@@ -717,7 +718,7 @@ class ProviderWebhookHandlingTest {
                 "stripe-webhook-refund@example.com",
                 "pi_refund_payment"
         );
-        PaymentRecord payment = paymentRepository.findWithOrderById(fixture.paymentId()).orElseThrow();
+        PaymentRecord payment = paymentRepository.findById(fixture.paymentId()).orElseThrow();
         RefundRecord refund = refundRepository.saveAndFlush(RefundRecord.pending(
                 payment,
                 "stripe-refund-webhook-key",
@@ -793,7 +794,7 @@ class ProviderWebhookHandlingTest {
     void refundSucceededWebhookCompletesPendingRefundAndPostsReversal() throws Exception {
         String username = "webhook-refund@example.com";
         PaymentFixture fixture = successfulPayment(username);
-        PaymentRecord payment = paymentRepository.findWithOrderById(fixture.paymentId()).orElseThrow();
+        PaymentRecord payment = paymentRepository.findById(fixture.paymentId()).orElseThrow();
         RefundRecord refund = refundRepository.saveAndFlush(RefundRecord.pending(
                 payment,
                 "refund-webhook-key",
@@ -856,7 +857,7 @@ class ProviderWebhookHandlingTest {
         CustomerOrderRecord order = orderRepository.findWithCustomerById(orderId).orElseThrow();
         String idempotencyKey = "pending-webhook-payment-" + UUID.randomUUID();
         PaymentRecord payment = paymentRepository.saveAndFlush(PaymentRecord.pending(
-                order,
+                paymentOrder(order),
                 idempotencyKey,
                 providerCode,
                 providerPaymentIdempotencyKey(order, providerCode, idempotencyKey)
@@ -1130,6 +1131,16 @@ class ProviderWebhookHandlingTest {
         }
     }
 
+    private static PaymentOrderSnapshot paymentOrder(CustomerOrderRecord order) {
+        return new PaymentOrderSnapshot(
+                order.getId(),
+                order.getCustomerId(),
+                order.getStatus(),
+                order.getTotalAmount(),
+                order.getCurrency()
+        );
+    }
+
     private String providerPaymentIdempotencyKey(
             CustomerOrderRecord order,
             String providerCode,
@@ -1137,7 +1148,7 @@ class ProviderWebhookHandlingTest {
     ) {
         return "payment:%s:%d:%s:%s".formatted(
                 providerCode,
-                order.getCustomer().getId(),
+                order.getCustomerId(),
                 order.getId(),
                 idempotencyKey
         );

@@ -62,7 +62,6 @@ public interface RefundRecordRepository extends JpaRepository<RefundRecord, UUID
             select refund
             from RefundRecord refund
             join fetch refund.payment payment
-            join fetch payment.order
             where refund.id = :refundId
             """)
     Optional<RefundRecord> findWithPaymentById(@Param("refundId") UUID refundId);

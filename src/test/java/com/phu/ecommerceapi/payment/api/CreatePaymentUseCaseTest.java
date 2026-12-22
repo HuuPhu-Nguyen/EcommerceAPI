@@ -17,6 +17,7 @@ import com.phu.ecommerceapi.ledger.infrastructure.LedgerEntryRecord;
 import com.phu.ecommerceapi.ledger.infrastructure.LedgerEntryRepository;
 import com.phu.ecommerceapi.ledger.infrastructure.LedgerTransactionRecord;
 import com.phu.ecommerceapi.ledger.infrastructure.LedgerTransactionRepository;
+import com.phu.ecommerceapi.order.application.PaymentOrderSnapshot;
 import com.phu.ecommerceapi.order.domain.OrderStatus;
 import com.phu.ecommerceapi.order.infrastructure.CustomerOrderRecord;
 import com.phu.ecommerceapi.order.infrastructure.CustomerOrderRepository;
@@ -357,11 +358,11 @@ class CreatePaymentUseCaseTest {
         UUID orderId = pendingOrder(username);
         CustomerOrderRecord order = orderRepository.findWithCustomerById(orderId).orElseThrow();
         String providerIdempotencyKey = "payment:fake:%d:%s:seed-pending".formatted(
-                order.getCustomer().getId(),
+                order.getCustomerId(),
                 orderId
         );
         paymentRepository.saveAndFlush(PaymentRecord.pending(
-                order,
+                paymentOrder(order),
                 "seed-pending",
                 "fake",
                 providerIdempotencyKey
@@ -547,6 +548,16 @@ class CreatePaymentUseCaseTest {
         CustomerOrderRecord order = CustomerOrderRecord.pendingPayment(customer, cart.getId(), currency);
         order.addItem(product, 1, product.priceMoney());
         return orderRepository.save(order).getId();
+    }
+
+    private static PaymentOrderSnapshot paymentOrder(CustomerOrderRecord order) {
+        return new PaymentOrderSnapshot(
+                order.getId(),
+                order.getCustomerId(),
+                order.getStatus(),
+                order.getTotalAmount(),
+                order.getCurrency()
+        );
     }
 
     private long createCart(String username) throws Exception {

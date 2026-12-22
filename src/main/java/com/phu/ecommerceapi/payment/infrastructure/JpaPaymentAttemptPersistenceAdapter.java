@@ -1,7 +1,7 @@
 package com.phu.ecommerceapi.payment.infrastructure;
 
-import com.phu.ecommerceapi.order.infrastructure.CustomerOrderRecord;
-import com.phu.ecommerceapi.order.infrastructure.CustomerOrderRepository;
+import com.phu.ecommerceapi.order.application.PaymentOrderPort;
+import com.phu.ecommerceapi.order.application.PaymentOrderSnapshot;
 import com.phu.ecommerceapi.payment.application.PaymentAttemptPersistencePort;
 import com.phu.ecommerceapi.payment.application.PaymentAttemptSnapshot;
 import com.phu.ecommerceapi.payment.application.PaymentAttemptUpdate;
@@ -26,25 +26,25 @@ import java.util.UUID;
 @Component
 public class JpaPaymentAttemptPersistenceAdapter implements PaymentAttemptPersistencePort {
 
-    private final CustomerOrderRepository orderRepository;
+    private final PaymentOrderPort orders;
     private final PaymentRecordRepository paymentRepository;
 
     public JpaPaymentAttemptPersistenceAdapter(
-            CustomerOrderRepository orderRepository,
+            PaymentOrderPort orders,
             PaymentRecordRepository paymentRepository
     ) {
-        this.orderRepository = orderRepository;
+        this.orders = orders;
         this.paymentRepository = paymentRepository;
     }
 
     @Override
     public Optional<OrderForPayment> findOrderForPayment(UUID orderId) {
-        return orderRepository.findWithCustomerById(orderId).map(this::orderForPayment);
+        return orders.find(orderId).map(this::orderForPayment);
     }
 
     @Override
     public Optional<OrderForPayment> lockOrderForPayment(UUID orderId) {
-        return orderRepository.lockById(orderId).flatMap(this::findOrderForPayment);
+        return orders.lock(orderId).map(this::orderForPayment);
     }
 
     @Override
@@ -54,7 +54,7 @@ public class JpaPaymentAttemptPersistenceAdapter implements PaymentAttemptPersis
             String providerCode,
             String providerIdempotencyKey
     ) {
-        CustomerOrderRecord order = orderRepository.findWithCustomerById(orderId)
+        PaymentOrderSnapshot order = orders.find(orderId)
                 .orElseThrow(() -> new NotFoundException("Order not found"));
         PaymentRecord payment = PaymentRecord.pending(order, idempotencyKey, providerCode, providerIdempotencyKey);
         try {
@@ -65,11 +65,11 @@ public class JpaPaymentAttemptPersistenceAdapter implements PaymentAttemptPersis
 
         return new PaymentAttemptSnapshot(
                 payment.getId(),
-                order.getId(),
+                order.id(),
                 payment.getProviderCode(),
                 payment.getProviderIdempotencyKey(),
-                order.getTotalAmount(),
-                order.getCurrency()
+                order.totalAmount(),
+                order.currency()
         );
     }
 
@@ -86,11 +86,7 @@ public class JpaPaymentAttemptPersistenceAdapter implements PaymentAttemptPersis
         PaymentRecord payment = findForUpdate(paymentId);
         PaymentStatus previousStatus = payment.getStatus();
         payment.finalizeProviderSucceeded();
-        boolean transitioned = payment.getStatus() != previousStatus;
-        if (transitioned) {
-            payment.getOrder().markPaid();
-        }
-        return new PaymentAttemptUpdate(toView(payment), transitioned);
+        return new PaymentAttemptUpdate(toView(payment), payment.getStatus() != previousStatus);
     }
 
     @Override
@@ -120,7 +116,7 @@ public class JpaPaymentAttemptPersistenceAdapter implements PaymentAttemptPersis
 
     @Override
     public Optional<PaymentAttemptView> findAttempt(UUID paymentId) {
-        return paymentRepository.findWithOrderById(paymentId)
+        return paymentRepository.findById(paymentId)
                 .map(this::toView);
     }
 
@@ -155,14 +151,14 @@ public class JpaPaymentAttemptPersistenceAdapter implements PaymentAttemptPersis
     private PaymentRecord findForUpdate(UUID paymentId) {
         paymentRepository.lockById(paymentId)
                 .orElseThrow(() -> new NotFoundException("Payment not found"));
-        return paymentRepository.findWithOrderById(paymentId)
+        return paymentRepository.findById(paymentId)
                 .orElseThrow(() -> new NotFoundException("Payment not found"));
     }
 
     private PaymentAttemptView toView(PaymentRecord payment) {
         return new PaymentAttemptView(
                 payment.getId(),
-                payment.getOrder().getId(),
+                payment.getOrderId(),
                 payment.getCustomerId(),
                 payment.getProviderCode(),
                 payment.getProviderIdempotencyKey(),
@@ -176,14 +172,14 @@ public class JpaPaymentAttemptPersistenceAdapter implements PaymentAttemptPersis
         );
     }
 
-    private OrderForPayment orderForPayment(CustomerOrderRecord order) {
+    private OrderForPayment orderForPayment(PaymentOrderSnapshot order) {
         return new OrderForPayment(
-                order.getId(),
-                order.getCustomerId(),
-                order.getStatus(),
-                order.getTotalAmount(),
-                order.getCurrency(),
-                Set.copyOf(paymentRepository.findStatusesByOrderId(order.getId()))
+                order.id(),
+                order.customerId(),
+                order.status(),
+                order.totalAmount(),
+                order.currency(),
+                Set.copyOf(paymentRepository.findStatusesByOrderId(order.id()))
         );
     }
 

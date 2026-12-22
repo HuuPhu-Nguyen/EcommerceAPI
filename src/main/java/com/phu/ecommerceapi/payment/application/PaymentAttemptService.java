@@ -5,6 +5,7 @@ import com.phu.ecommerceapi.audit.application.AuditEventRecorder;
 import com.phu.ecommerceapi.identity.application.CurrentUser;
 import com.phu.ecommerceapi.ledger.application.PaymentLedgerPostingCommand;
 import com.phu.ecommerceapi.ledger.application.PaymentLedgerPostingPort;
+import com.phu.ecommerceapi.order.application.PaymentOrderPort;
 import com.phu.ecommerceapi.payment.domain.OrderForPayment;
 import com.phu.ecommerceapi.payment.domain.PaymentRefusal;
 import com.phu.ecommerceapi.shared.api.ConflictException;
@@ -23,6 +24,7 @@ public class PaymentAttemptService {
     private static final String PAYMENT_RESOURCE_TYPE = "PAYMENT";
 
     private final PaymentAttemptPersistencePort paymentAttempts;
+    private final PaymentOrderPort orders;
     private final ProviderOutcomePersistenceService providerOutcomePersistenceService;
     private final PaymentLedgerPostingPort ledgerPostingPort;
     private final AuditEventRecorder auditEventRecorder;
@@ -30,12 +32,14 @@ public class PaymentAttemptService {
 
     public PaymentAttemptService(
             PaymentAttemptPersistencePort paymentAttempts,
+            PaymentOrderPort orders,
             ProviderOutcomePersistenceService providerOutcomePersistenceService,
             PaymentLedgerPostingPort ledgerPostingPort,
             AuditEventRecorder auditEventRecorder,
             BusinessMetrics businessMetrics
     ) {
         this.paymentAttempts = paymentAttempts;
+        this.orders = orders;
         this.providerOutcomePersistenceService = providerOutcomePersistenceService;
         this.ledgerPostingPort = ledgerPostingPort;
         this.auditEventRecorder = auditEventRecorder;
@@ -117,6 +121,7 @@ public class PaymentAttemptService {
             return PaymentAttemptResponse.from(update.attempt());
         }
         PaymentAttemptView payment = update.attempt();
+        orders.markPaid(payment.orderId());
         ledgerPostingPort.postPaymentSucceeded(new PaymentLedgerPostingCommand(
                 payment.paymentId(),
                 payment.orderId(),

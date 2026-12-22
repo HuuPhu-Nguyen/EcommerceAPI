@@ -91,7 +91,7 @@ public class RefundRecord {
     ) {
         this.id = UUID.randomUUID();
         this.payment = Objects.requireNonNull(payment, "refund payment is required");
-        this.orderId = payment.getOrder().getId();
+        this.orderId = payment.getOrderId();
         this.customerId = payment.getCustomerId();
         this.amount = Objects.requireNonNull(payment.getAmount(), "refund amount is required");
         this.currency = Objects.requireNonNull(payment.getCurrency(), "refund currency is required");

@@ -1,5 +1,8 @@
 package com.phu.ecommerceapi.payment.infrastructure;
 
+import com.phu.ecommerceapi.order.application.PaymentOrderPort;
+import com.phu.ecommerceapi.order.application.PaymentOrderSnapshot;
+import com.phu.ecommerceapi.order.domain.OrderStatus;
 import com.phu.ecommerceapi.payment.application.PaymentRefundProviderResult;
 import com.phu.ecommerceapi.payment.application.RefundAttemptPersistencePort;
 import com.phu.ecommerceapi.payment.application.RefundAttemptSnapshot;
@@ -24,20 +27,23 @@ import java.util.UUID;
 @Component
 public class JpaRefundAttemptPersistenceAdapter implements RefundAttemptPersistencePort {
 
+    private final PaymentOrderPort orders;
     private final PaymentRecordRepository paymentRepository;
     private final RefundRecordRepository refundRepository;
 
     public JpaRefundAttemptPersistenceAdapter(
+            PaymentOrderPort orders,
             PaymentRecordRepository paymentRepository,
             RefundRecordRepository refundRepository
     ) {
+        this.orders = orders;
         this.paymentRepository = paymentRepository;
         this.refundRepository = refundRepository;
     }
 
     @Override
     public Optional<PaymentForRefund> findPaymentForRefund(UUID paymentId) {
-        return paymentRepository.findWithOrderById(paymentId).map(this::paymentForRefund);
+        return paymentRepository.findById(paymentId).map(this::paymentForRefund);
     }
 
     @Override
@@ -52,7 +58,7 @@ public class JpaRefundAttemptPersistenceAdapter implements RefundAttemptPersiste
             String providerIdempotencyKey,
             String reason
     ) {
-        PaymentRecord payment = paymentRepository.findWithOrderById(paymentId)
+        PaymentRecord payment = paymentRepository.findById(paymentId)
                 .orElseThrow(() -> new NotFoundException("Payment not found"));
         RefundRecord refund = RefundRecord.pending(payment, idempotencyKey, providerIdempotencyKey, reason);
         try {
@@ -64,7 +70,7 @@ public class JpaRefundAttemptPersistenceAdapter implements RefundAttemptPersiste
         return new RefundAttemptSnapshot(
                 refund.getId(),
                 payment.getId(),
-                payment.getOrder().getId(),
+                payment.getOrderId(),
                 refund.getProviderCode(),
                 refund.getProviderIdempotencyKey(),
                 payment.getProviderPaymentId(),
@@ -89,7 +95,6 @@ public class JpaRefundAttemptPersistenceAdapter implements RefundAttemptPersiste
         boolean transitioned = refund.getStatus() != previousStatus;
         if (transitioned) {
             refund.getPayment().markRefunded();
-            refund.getPayment().getOrder().refund();
         }
         return new RefundAttemptUpdate(toView(refund), transitioned);
     }
@@ -184,12 +189,18 @@ public class JpaRefundAttemptPersistenceAdapter implements RefundAttemptPersiste
                 payment.getId(),
                 payment.getCustomerId(),
                 payment.getStatus(),
-                payment.getOrder().getStatus(),
+                orderStatus(payment),
                 payment.getProviderCode(),
                 providerPaymentId != null && !providerPaymentId.isBlank(),
                 payment.getAmount(),
                 Set.copyOf(refundRepository.findStatusesByPaymentId(payment.getId()))
         );
+    }
+
+    private OrderStatus orderStatus(PaymentRecord payment) {
+        return orders.find(payment.getOrderId())
+                .map(PaymentOrderSnapshot::status)
+                .orElseThrow(() -> new IllegalStateException("Payment " + payment.getId() + " has no order"));
     }
 
     private String normalizeProviderCode(String providerCode) {
